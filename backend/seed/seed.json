@@ -1,0 +1,58 @@
+{
+  "settings": {
+    "upiId": "",
+    "upiName": "",
+    "contactEmail": "",
+    "refundPolicy": "If we cancel the class, you will get a full refund. If you cancel, you get a full refund when you tell us at least 48 hours before the class. After that, there is no refund."
+  },
+  "workshops": [
+    {
+      "slug": "ai-disease-risk-jan-2027",
+      "status": "upcoming",
+      "hook": "Can AI predict diabetes risk?",
+      "title": "How AI Predicts Disease Risk",
+      "summary": "A 2-hour live online class. See how AI predicts disease risk, why it gives an answer, and where it makes mistakes.",
+      "date": "2027-01-17",
+      "startTime": "",
+      "timezone": "Asia/Kolkata",
+      "durationMinutes": 120,
+      "mode": "Live online",
+      "level": "No coding needed",
+      "audience": [
+        "Nursing, pharmacy and lab students",
+        "Nurses, pharmacists and lab staff",
+        "Hospital admin staff"
+      ],
+      "outcomes": [
+        "What AI, machine learning and deep learning mean, with healthcare examples",
+        "How doctors use AI in real life, and where it makes mistakes",
+        "How to write clear prompts and use helpful AI tools",
+        "How to open and run a project in Google Colab",
+        "Project 1: predict diabetes risk, and see why the model gives that answer"
+      ],
+      "agenda": [
+        {"time": "0-20 min", "topic": "AI, machine learning and deep learning in simple words"},
+        {"time": "20-35 min", "topic": "How doctors use AI in real life"},
+        {"time": "35-55 min", "topic": "Prompt engineering and useful AI tools"},
+        {"time": "55-65 min", "topic": "Google Colab: open and run a notebook"},
+        {"time": "65-100 min", "topic": "Project 1: predict diabetes risk with machine learning"},
+        {"time": "100-110 min", "topic": "AI mistakes and patient privacy"},
+        {"time": "110-120 min", "topic": "Your questions"}
+      ],
+      "fees": [
+        {"label": "Student", "amount": 299},
+        {"label": "Professional", "amount": 499}
+      ],
+      "seatsTotal": 20,
+      "instructor": {
+        "name": "[YOUR NAME]",
+        "bio": "Healthcare software engineer with 4+ years in US healthcare IT. Enrolled in the Executive Programme in AI for Healthcare, IIT Delhi."
+      },
+      "faqs": [
+        {"question": "Do I need coding?", "answer": "No. You run a ready notebook in Google Colab. A laptop is best, and you need a free Google account."},
+        {"question": "When do I pay?", "answer": "You pay by UPI right after you register. We confirm your seat after we check the payment."},
+        {"question": "Is this medical advice?", "answer": "No. This class is for learning only. All demo data is fake."}
+      ]
+    }
+  ]
+}

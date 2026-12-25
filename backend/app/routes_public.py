@@ -1,0 +1,183 @@
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import schemas as s
+from . import services
+from .db import get_db
+from .models import NotifyRequest, Registration, WaitlistEntry, Workshop, registration_number
+from .ratelimit import limit
+
+router = APIRouter(prefix="/api")
+
+# Many Indian phones share one IP address (mobile networks), so form limits are not too small.
+form_limit = Depends(limit("form", 20, 600))
+payment_limit = Depends(limit("payment", 120, 600))
+
+
+def fail(status: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status, {"code": code, "message": message})
+
+
+def shown(cls, w: Workshop, state: str):
+    data = {name: getattr(w, name) for name in cls.model_fields if name != "status"}
+    return cls(status=state, **data)
+
+
+def public_workshop(db: Session, slug: str) -> tuple[Workshop, str]:
+    w = db.scalar(select(Workshop).where(Workshop.slug == slug))
+    state = services.state_of(db, w) if w else None
+    if not state:
+        raise fail(404, "not_found", "We could not find this workshop.")
+    return w, state
+
+
+def reject_spam(data: s.ContactIn) -> None:
+    if data.website:
+        raise fail(400, "rejected", "We could not send this form. Please try again.")
+
+
+def contact_fields(data: s.ContactIn) -> dict:
+    return data.model_dump(exclude={"consent", "website"})
+
+
+def check_fee(w: Workshop, label: str) -> dict:
+    fee = next((f for f in w.fees if f["label"] == label), None)
+    if not fee:
+        raise fail(422, "unknown_fee", "Please choose one of the options.")
+    return fee
+
+
+@router.get("/health")
+def health(db: Session = Depends(get_db)):
+    db.execute(select(1))
+    return {"ok": True}
+
+
+@router.get("/site", response_model=s.SiteOut)
+def site(db: Session = Depends(get_db)):
+    return services.get_site(db)
+
+
+@router.get("/home", response_model=s.HomeOut)
+def home(db: Session = Depends(get_db)):
+    taken = services.seats_taken(db)
+    rows = db.scalars(select(Workshop).order_by(Workshop.date, Workshop.start_time, Workshop.id)).all()
+    states = [(w, services.public_state(w, taken.get(w.id, 0))) for w in rows]
+    active = [x for x in states if x[1] in ("upcoming", "full")]
+    past = [x for x in reversed(states) if x[1] == "completed"]
+    return s.HomeOut(
+        hero=shown(s.WorkshopPublic, *active[0]) if active else None,
+        upcoming=[shown(s.WorkshopCard, *x) for x in active[1:]],
+        past=[shown(s.WorkshopCard, *x) for x in past],
+    )
+
+
+@router.get("/workshops/{slug}", response_model=s.WorkshopPublic)
+def workshop(slug: str, db: Session = Depends(get_db)):
+    return shown(s.WorkshopPublic, *public_workshop(db, slug))
+
+
+@router.post("/workshops/{slug}/registrations", response_model=s.RegistrationOut,
+             status_code=201, dependencies=[form_limit])
+def register(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
+    reject_spam(data)
+    w, state = public_workshop(db, slug)
+    if state == "full":
+        raise fail(409, "full", "This workshop is full. You can join the waiting list.")
+    if state != "upcoming":
+        raise fail(409, "closed", "Registration for this workshop is closed.")
+    fee = check_fee(w, data.fee_label)
+    reg = Registration(
+        **contact_fields(data), workshop_id=w.id, amount=fee["amount"], status="registered",
+        code=f"AI-{db.scalar(select(registration_number.next_value()))}",
+        payment_token=secrets.token_urlsafe(24))
+    db.add(reg)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise fail(409, "duplicate", "This number is already registered for this workshop.")
+    return s.RegistrationOut(registration_code=reg.code, payment_token=reg.payment_token)
+
+
+@router.post("/workshops/{slug}/waitlist", response_model=s.Message,
+             status_code=201, dependencies=[form_limit])
+def join_waitlist(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
+    reject_spam(data)
+    w, state = public_workshop(db, slug)
+    if state != "full":
+        raise fail(409, "not_full", "The waiting list is not open for this workshop.")
+    check_fee(w, data.fee_label)
+    has_seat = db.scalar(select(Registration.id).where(
+        Registration.workshop_id == w.id, Registration.phone == data.phone,
+        Registration.status.in_(services.SEAT_STATUSES)))
+    if has_seat:
+        raise fail(409, "duplicate", "This number is already registered for this workshop.")
+    db.add(WaitlistEntry(**contact_fields(data), workshop_id=w.id))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise fail(409, "duplicate", "This number is already on the waiting list.")
+    return s.Message(message="You are on the waiting list. We will message you on WhatsApp if a seat opens.")
+
+
+@router.post("/notify", response_model=s.Message, status_code=201, dependencies=[form_limit])
+def notify_me(data: s.ContactIn, db: Session = Depends(get_db)):
+    reject_spam(data)
+    db.add(NotifyRequest(**contact_fields(data)))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()  # Already on the list: the result for the person is the same.
+    return s.Message(message="Thank you. We will message you on WhatsApp when the next workshop is ready.")
+
+
+def find_payment(db: Session, token: str, lock: bool = False) -> Registration:
+    q = select(Registration).where(Registration.payment_token == token)
+    reg = db.scalar(q.with_for_update() if lock else q)
+    if not reg:
+        raise fail(404, "not_found", "We could not find this registration.")
+    return reg
+
+
+def payment_out(db: Session, reg: Registration) -> s.PaymentOut:
+    site, w = services.get_site(db), reg.workshop
+    screen = services.payment_screen(
+        reg.status, services.state_of(db, w), bool(site.upi_id and site.upi_name))
+    paying = screen == "pay"
+    fee = next((f for f in w.fees if f["label"] == reg.fee_label), {})
+    return s.PaymentOut(
+        registration_code=reg.code, workshop_slug=w.slug, workshop_title=w.title,
+        fee_label=reg.fee_label, amount=reg.amount, status=reg.status, screen=screen,
+        upi=s.UpiOut(id=site.upi_id, name=site.upi_name, link=services.upi_link(
+            site.upi_id, site.upi_name, reg.amount, reg.code)) if paying else None,
+        payment_url=fee.get("payment_url") if paying else None)
+
+
+@router.get("/payments/{token}", response_model=s.PaymentOut, dependencies=[payment_limit])
+def get_payment(token: str, db: Session = Depends(get_db)):
+    return payment_out(db, find_payment(db, token))
+
+
+@router.post("/payments/{token}/utr", response_model=s.PaymentOut, dependencies=[form_limit])
+def submit_utr(token: str, data: s.UtrIn, db: Session = Depends(get_db)):
+    """Save the UTR, even if the last seat was taken a moment ago.
+
+    At this point the person says they already sent money. Refusing would lose
+    the record of it. The admin sees seatsTaken > seatsTotal and can refund.
+    """
+    reg = find_payment(db, token, lock=True)
+    if reg.status == "paid":
+        raise fail(409, "already_paid", "Your payment is already confirmed.")
+    reg.utr, reg.status, reg.utr_submitted_at = data.utr, "payment_submitted", services.now()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise fail(409, "utr_used", "This transaction number was already used. Please check it.")
+    return payment_out(db, reg)

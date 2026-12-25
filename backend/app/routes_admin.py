@@ -1,0 +1,193 @@
+import csv
+import io
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import schemas as s
+from . import services
+from .config import settings
+from .db import get_db
+from .models import NotifyRequest, Registration, SiteSettings, WaitlistEntry, Workshop
+from .ratelimit import limit
+from .security import COOKIE, SESSION_HOURS, end_session, password_ok, require_admin, start_session
+
+public = APIRouter(prefix="/api/admin")
+router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
+
+
+@public.post("/login", response_model=s.Message, dependencies=[Depends(limit("login", 10, 900))])
+def login(data: s.LoginIn, response: Response, db: Session = Depends(get_db)):
+    if not password_ok(db, data.email, data.password):
+        raise HTTPException(401, "Wrong email or password.")
+    # SameSite=strict: other websites cannot send requests as the admin (CSRF).
+    response.set_cookie(COOKIE, start_session(db), max_age=SESSION_HOURS * 3600, httponly=True,
+                        secure=settings.is_production, samesite="strict", path="/api/admin")
+    return s.Message(message="Logged in.")
+
+
+@public.post("/logout", response_model=s.Message)
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    end_session(db, request.cookies.get(COOKIE, ""))
+    response.delete_cookie(COOKIE, path="/api/admin")
+    return s.Message(message="Logged out.")
+
+
+@router.get("/me", response_model=s.Message)
+def me():
+    return s.Message(message="Logged in.")
+
+
+# ---------- Settings ----------
+
+@router.get("/settings", response_model=s.SettingsOut)
+def read_settings(db: Session = Depends(get_db)):
+    return services.get_site(db)
+
+
+@router.put("/settings", response_model=s.SettingsOut)
+def save_settings(data: s.SettingsIn, db: Session = Depends(get_db)):
+    row = db.merge(SiteSettings(id=1, **data.model_dump()))
+    db.commit()
+    return row
+
+
+# ---------- Workshops ----------
+
+def find(db: Session, model, item_id: int):
+    row = db.get(model, item_id)
+    if not row:
+        raise HTTPException(404, "Not found.")
+    return row
+
+
+def admin_view(w: Workshop, taken: int) -> s.WorkshopAdmin:
+    data = {n: getattr(w, n) for n in s.WorkshopAdmin.model_fields if n not in ("public_state", "seats_taken")}
+    return s.WorkshopAdmin(**data, public_state=services.public_state(w, taken) or "not public", seats_taken=taken)
+
+
+def save(db: Session, w: Workshop) -> s.WorkshopAdmin:
+    db.add(w)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Another workshop already uses this slug.")
+    return admin_view(w, services.seats_taken(db, w.id).get(w.id, 0))
+
+
+@router.get("/workshops", response_model=list[s.WorkshopAdmin])
+def list_workshops(db: Session = Depends(get_db)):
+    taken = services.seats_taken(db)
+    return [admin_view(w, taken.get(w.id, 0))
+            for w in db.scalars(select(Workshop).order_by(Workshop.date.desc(), Workshop.id.desc()))]
+
+
+@router.post("/workshops", response_model=s.WorkshopAdmin, status_code=201)
+def add_workshop(data: s.WorkshopIn, db: Session = Depends(get_db)):
+    return save(db, Workshop(**data.model_dump(), is_hidden=False))
+
+
+@router.get("/workshops/{workshop_id}", response_model=s.WorkshopAdmin)
+def read_workshop(workshop_id: int, db: Session = Depends(get_db)):
+    return admin_view(find(db, Workshop, workshop_id), services.seats_taken(db, workshop_id).get(workshop_id, 0))
+
+
+@router.put("/workshops/{workshop_id}", response_model=s.WorkshopAdmin)
+def edit_workshop(workshop_id: int, data: s.WorkshopIn, db: Session = Depends(get_db)):
+    w = find(db, Workshop, workshop_id)
+    for name, value in data.model_dump().items():
+        setattr(w, name, value)
+    return save(db, w)
+
+
+@router.post("/workshops/{workshop_id}/duplicate", response_model=s.WorkshopAdmin, status_code=201)
+def duplicate_workshop(workshop_id: int, db: Session = Depends(get_db)):
+    """The copy is a draft, so it is not public until the admin checks it."""
+    w = find(db, Workshop, workshop_id)
+    used = set(db.scalars(select(Workshop.slug)))
+    n = 1
+    while (slug := f"{w.slug[:90]}-copy{'' if n == 1 else f'-{n}'}") in used:
+        n += 1
+    data = {name: getattr(w, name) for name in s.WorkshopFields.model_fields}
+    return save(db, Workshop(**{**data, "slug": slug, "status": "draft"}, is_hidden=False))
+
+
+@router.put("/workshops/{workshop_id}/hidden", response_model=s.WorkshopAdmin)
+def hide_workshop(workshop_id: int, data: s.HideIn, db: Session = Depends(get_db)):
+    w = find(db, Workshop, workshop_id)
+    w.is_hidden = data.hidden
+    return save(db, w)
+
+
+# ---------- People ----------
+
+def registrations_of(db: Session, workshop_id: int):
+    find(db, Workshop, workshop_id)
+    return db.scalars(select(Registration).where(Registration.workshop_id == workshop_id)
+                      .order_by(Registration.id)).all()
+
+
+@router.get("/workshops/{workshop_id}/registrations", response_model=list[s.RegistrationAdmin])
+def list_registrations(workshop_id: int, db: Session = Depends(get_db)):
+    return registrations_of(db, workshop_id)
+
+
+@router.get("/workshops/{workshop_id}/registrations.csv")
+def export_csv(workshop_id: int, db: Session = Depends(get_db)):
+    columns = ["code", "full_name", "phone", "email", "fee_label", "amount", "status", "utr",
+               "utm_source", "utm_medium", "utm_campaign", "created_at", "paid_at"]
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(columns)
+    for r in registrations_of(db, workshop_id):
+        writer.writerow([services.csv_safe(getattr(r, c)) for c in columns])
+    # The BOM makes Excel show Hindi and other non-English names correctly.
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="registrations-{workshop_id}.csv"'})
+
+
+@router.get("/workshops/{workshop_id}/waitlist", response_model=list[s.WaitlistOut])
+def list_waitlist(workshop_id: int, db: Session = Depends(get_db)):
+    find(db, Workshop, workshop_id)
+    return db.scalars(select(WaitlistEntry).where(WaitlistEntry.workshop_id == workshop_id)
+                      .order_by(WaitlistEntry.id)).all()
+
+
+@router.get("/notify", response_model=list[s.ContactOut])
+def list_notify(db: Session = Depends(get_db)):
+    return db.scalars(select(NotifyRequest).order_by(NotifyRequest.id)).all()
+
+
+@router.put("/registrations/{item_id}/status", response_model=s.RegistrationAdmin)
+def set_status(item_id: int, data: s.StatusIn, db: Session = Depends(get_db)):
+    reg = find(db, Registration, item_id)
+    if data.status != reg.status:
+        reg.status = data.status
+        reg.paid_at = services.now() if data.status == "paid" else None
+        db.commit()
+    return reg
+
+
+def remove(db: Session, model, item_id: int) -> Response:
+    db.delete(find(db, model, item_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+# For people who ask us to delete their data (see the privacy page).
+@router.delete("/registrations/{item_id}", status_code=204)
+def delete_registration(item_id: int, db: Session = Depends(get_db)):
+    return remove(db, Registration, item_id)
+
+
+@router.delete("/waitlist/{item_id}", status_code=204)
+def delete_waitlist(item_id: int, db: Session = Depends(get_db)):
+    return remove(db, WaitlistEntry, item_id)
+
+
+@router.delete("/notify/{item_id}", status_code=204)
+def delete_notify(item_id: int, db: Session = Depends(get_db)):
+    return remove(db, NotifyRequest, item_id)
