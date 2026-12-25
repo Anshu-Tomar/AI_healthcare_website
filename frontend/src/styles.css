@@ -46,19 +46,26 @@
   unicode-range: U+100-130, U+132-151, U+154-2AF, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0;
 }
 
+/* The small pictures inside this file and workshop-details.css repeat some of these colours,
+   because a picture in CSS cannot use variables. */
 :root {
-  --lavender: #c9b8f4;
-  --ink: #1e1033;
+  color-scheme: dark;
+  --ink: #1e1033; /* page */
+  --night: #140a24; /* footer */
+  --panel: #2d1b4e; /* tiles */
   --white: #ffffff;
+  --lavender: #c9b8f4;
   --purple: #6a41c6;
-  --red: #cf1434;
+  --violet: #8b63e6; /* tube cap: purple is too dark on ink */
+  --red: #e3183f;
+  --red-text: #cf1434; /* error text on white */
   --yellow: #ffe04a;
-  --dash-on-white: #1e103352;
-  --dash-on-ink: #c9b8f466;
+  --dash: #c9b8f459;
   --sans: 'Bricolage Grotesque', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --gutter: 1rem;
   --section: 3.5rem;
+  --radius: 1rem;
 }
 
 @media (min-width: 48rem) {
@@ -81,8 +88,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--lavender);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--white);
   font: 400 1.0625rem / 1.5 var(--sans);
   overflow-wrap: anywhere; /* a very long word from admin must not cause side scroll */
 }
@@ -133,7 +140,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 3px solid currentColor;
+  outline: 3px solid var(--yellow);
   outline-offset: 3px;
 }
 
@@ -143,7 +150,7 @@ svg {
 }
 
 .wrap {
-  width: min(100% - 2 * var(--gutter), 68rem);
+  width: min(100% - 2 * var(--gutter), 72rem);
   margin-inline: auto;
 }
 
@@ -158,38 +165,66 @@ svg {
   letter-spacing: -0.01em;
 }
 
-/* Yellow highlighter. Use it at most twice on one page. */
+/* Yellow highlighter. At most two yellow places on one screen: this and the dot in the tube. */
 mark {
-  color: inherit;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath fill='%23FFE04A' d='M1 .6 100 0l-1 9.5L0 10z'/%3E%3C/svg%3E")
-    no-repeat 0 78% / 100% 62%;
+  color: var(--ink);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 1 1'%3E%3Cpath fill='%23FFE04A' d='M0 0h1v1H0z'/%3E%3C/svg%3E")
+    no-repeat 0 55% / 100% 82%;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  padding-inline: 0.14em;
-  margin-inline: -0.14em;
+  padding-inline: 0.12em;
+  margin-inline: -0.12em;
 }
 
-/* White lab report paper with a zigzag bottom edge */
-.paper {
+/* Dark tile */
+.panel {
   position: relative;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+/* White card: where people register. The brightest place on the page. */
+.card {
+  --dash: #1e103352;
+  color-scheme: light;
+  padding: 1.5rem 1.25rem;
+  border-radius: 1.5rem;
   background: var(--white);
   color: var(--ink);
-  padding: 1.25rem 1.25rem 1rem;
-  margin-bottom: 0.75rem;
 }
 
-.paper::after {
+.card :focus-visible {
+  outline-color: var(--purple);
+}
+
+/* Purple band. Its edges turn into dots, like the blood in the tube. */
+.band {
+  position: relative;
+  margin-block: 2.5rem;
+  background: var(--purple);
+}
+
+/* The strip of dots lies 3px over the band, and the last 2px of the picture are empty.
+   Without this, some phones show a thin line between the two. */
+.band::before,
+.band::after {
   content: '';
   position: absolute;
-  inset: calc(100% - 1px) 0 auto;
-  height: 0.75rem;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 0h18v1L9 12 0 1z'/%3E%3C/svg%3E")
-    round no-repeat 0 0 / 18px 12px;
+  inset: auto 0 calc(100% - 3px);
+  height: 44px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 44'%3E%3Cg fill='%236A41C6'%3E%3Cpath d='M-.47 42a14.5 14.5 0 1 1 28.94 0z'/%3E%3Ccircle cy='24' r='7'/%3E%3Ccircle cx='28' cy='24' r='7'/%3E%3Ccircle cx='14' cy='12' r='4.4'/%3E%3Ccircle cy='3.5' r='2.4'/%3E%3Ccircle cx='28' cy='3.5' r='2.4'/%3E%3C/g%3E%3C/svg%3E")
+    round no-repeat 0 0 / 28px 44px;
+}
+
+.band::after {
+  inset: calc(100% - 3px) 0 auto;
+  transform: scaleY(-1);
 }
 
 /* Rows with dashed lines between them */
 .rows > * + * {
-  border-top: 2px dashed var(--dash-on-white);
+  border-top: 2px dashed var(--dash);
 }
 
 .button {
@@ -197,12 +232,11 @@ mark {
   align-items: center;
   justify-content: center;
   min-height: 3.25rem;
-  padding: 0.5rem 1.5rem;
+  padding: 0.5rem 1.625rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: 9rem;
   background: var(--red);
   color: var(--white);
-  box-shadow: 0 4px 0 var(--ink);
   font: 800 1.125rem / 1.15 var(--sans);
   letter-spacing: -0.01em;
   text-align: center;
@@ -210,13 +244,12 @@ mark {
   cursor: pointer;
 }
 
-.button:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+.button:hover {
+  background: var(--red-text);
 }
 
-.button:focus-visible {
-  outline-color: var(--ink);
+.button:active {
+  transform: scale(0.97);
 }
 
 .hidden-text {
@@ -244,19 +277,18 @@ mark {
   min-height: 3rem;
   padding: 0.5rem 0.75rem;
   border: 2px solid var(--ink);
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   background: var(--white);
   color: var(--ink);
   font: 400 1.0625rem / 1.4 var(--sans); /* smaller than 16px makes iPhones zoom in */
 }
 
 .field input:focus-visible {
-  outline-color: var(--purple);
   outline-offset: 1px;
 }
 
 .field [aria-invalid='true'] {
-  border-color: var(--red);
+  border-color: var(--red-text);
 }
 
 .phone {
@@ -284,7 +316,7 @@ mark {
 }
 
 .error {
-  color: var(--red);
+  color: var(--red-text);
   font-size: 1rem;
   line-height: 1.35;
 }

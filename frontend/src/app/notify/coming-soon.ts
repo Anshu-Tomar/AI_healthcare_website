@@ -9,11 +9,11 @@ import { NotifyForm } from './notify-form';
   template: `
     <section class="hero wrap">
       <h1>Next workshop <mark>coming soon</mark></h1>
+      <app-tube class="tube" />
       <p class="intro">
         Leave your number. We will message you on WhatsApp when the date is ready.
       </p>
-      <app-tube class="tube" />
-      <div class="paper side"><app-notify-form /></div>
+      <div class="card form"><app-notify-form /></div>
     </section>
   `,
   styleUrl: '../layout/hero.css',
@@ -21,12 +21,15 @@ import { NotifyForm } from './notify-form';
     .intro {
       font-size: 1.1875rem;
     }
-    .paper {
-      padding-block: 1.5rem;
-    }
     @media (min-width: 48rem) {
-      .paper {
-        padding: 2rem 8rem 1.5rem 1.75rem;
+      .intro {
+        padding-bottom: 1.5rem;
+      }
+      .form {
+        max-width: 30rem;
+      }
+      .tube {
+        grid-row: 1 / span 3;
       }
     }
   `,

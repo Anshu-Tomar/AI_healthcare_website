@@ -24,9 +24,9 @@ import { actionLabel, formatDayMonth, formatLowestFee } from '../shared/format';
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.625rem var(--gutter) calc(0.875rem + env(safe-area-inset-bottom));
-      background: var(--white);
-      border-top: 3px solid var(--ink);
+      padding: 0.625rem var(--gutter) calc(0.625rem + env(safe-area-inset-bottom));
+      background: var(--panel);
+      border-top: 1px solid var(--dash);
     }
     p {
       font-size: 0.9375rem;

@@ -110,7 +110,8 @@ The browser never calls the API directly. The website server passes `/api` on to
 ## Rules in the code
 
 - **Workshop text:** comes only from the database. A change shows on the next page load.
-- **Yellow highlighter:** marks the key words at the end of the hook, and the date.
+- **Yellow highlighter:** marks the key words at the end of the hook.
+- **Colours:** change them at the top of `frontend/src/styles.css`.
 - **Seat:** taken when the person sends a UTR or the admin marks them as paid. When all seats are taken, the workshop is full.
 - **Past:** a workshop is past after midnight at the end of its date, in its own timezone.
 - **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. Check `seatsTaken` in admin.

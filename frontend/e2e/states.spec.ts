@@ -27,7 +27,7 @@ test('one upcoming workshop: all details, and no "More workshops"', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Can AI predict diabetes risk?');
   await expect(page).toHaveTitle(/How AI Predicts Disease Risk/);
-  const slip = page.getByRole('region', { name: 'Workshop details' });
+  const facts = page.getByRole('region', { name: 'Workshop details' });
   for (const text of [
     'Sat, 17 Jan 2099',
     'Time will be announced soon',
@@ -38,7 +38,7 @@ test('one upcoming workshop: all details, and no "More workshops"', async ({ pag
     'Professional ₹499',
     '20',
   ]) {
-    await expect(slip.getByText(text, { exact: true })).toBeVisible();
+    await expect(facts.getByText(text, { exact: true })).toBeVisible();
   }
   for (const text of [
     'How doctors use AI',

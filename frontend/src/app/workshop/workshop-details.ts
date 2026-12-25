@@ -5,12 +5,12 @@ import { Workshop } from '../api/models';
 import { Tube } from '../layout/tube';
 import { actionLabel, formatAmount, splitHook } from '../shared/format';
 import { RegisterBar } from './register-bar';
-import { WorkshopSlip } from './workshop-slip';
+import { WorkshopFacts } from './workshop-facts';
 
 /** All sections of one workshop. The home page and the workshop page both use this. */
 @Component({
   selector: 'app-workshop-details',
-  imports: [RouterLink, Tube, WorkshopSlip, RegisterBar],
+  imports: [RouterLink, Tube, WorkshopFacts, RegisterBar],
   templateUrl: './workshop-details.html',
   styleUrls: ['../layout/hero.css', './workshop-details.css'],
 })

@@ -29,7 +29,7 @@ const states = {
   'page not found': { path: '/nothing', workshops: [] },
 };
 
-/** Waits until fonts are ready and the highlighter has stopped moving. */
+/** Waits until fonts are ready and the dots in the tube have stopped moving. */
 async function open(page: Page, path: string) {
   await page.goto(path);
   await page.evaluate(() => document.fonts.ready);
@@ -50,7 +50,7 @@ for (const [name, { path, workshops }] of Object.entries(states)) {
         .filter((e) => !e.closest('.skip, [aria-hidden]') && !e.matches('.check input'))
         .map((e) => {
           // Cards are one big link: measure the card.
-          const box = (e.closest('li.paper') ?? e).getBoundingClientRect();
+          const box = (e.closest('li.panel') ?? e).getBoundingClientRect();
           return { text: e.textContent?.trim() || e.id, w: box.width, h: box.height };
         })
         .filter((box) => box.w > 0 && (box.w < 44 || box.h < 44)),
@@ -101,7 +101,7 @@ test('the first phone screen shows what, when, how much and how', async ({ page,
   await expect(page.getByRole('link', { name: 'Register now' })).toBeInViewport({ ratio: 1 });
 });
 
-test('design rules: fonts, no gradients, two highlights', async ({ page, admin }) => {
+test('design rules: dark page, fonts, no gradients, one highlight', async ({ page, admin }) => {
   await admin.add();
   await open(page, '/');
   const found = await page.evaluate(() => {
@@ -110,6 +110,7 @@ test('design rules: fonts, no gradients, two highlights', async ({ page, admin }
     );
     const font = (s: string) => getComputedStyle(document.querySelector(s)!);
     return {
+      page: [font('body').backgroundColor, font('body').color],
       gradients: all.filter(([, s]) => s.backgroundImage.includes('gradient')).length,
       highlights: document.querySelectorAll('mark').length,
       title: [font('h1').fontFamily.split(',')[0], font('h1').fontWeight],
@@ -124,8 +125,9 @@ test('design rules: fonts, no gradients, two highlights', async ({ page, admin }
     };
   });
   expect(found).toMatchObject({
+    page: ['rgb(30, 16, 51)', 'rgb(255, 255, 255)'],
     gradients: 0,
-    highlights: 2,
+    highlights: 1,
     title: ['"Bricolage Grotesque"', '800'],
     body: ['"Bricolage Grotesque"', '400'],
     date: '"IBM Plex Mono"',

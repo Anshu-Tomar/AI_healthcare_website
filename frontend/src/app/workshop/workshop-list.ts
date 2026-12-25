@@ -12,7 +12,7 @@ import { formatDate } from '../shared/format';
       <h2>{{ heading() }}</h2>
       <ul>
         @for (w of workshops(); track w.slug) {
-          <li class="paper">
+          <li class="panel">
             <p class="mono">
               <time [attr.datetime]="w.date">{{ date(w.date) }}</time>
               @if (w.status === 'full') {
@@ -43,26 +43,28 @@ import { formatDate } from '../shared/format';
     }
     .full {
       margin-left: 0.5rem;
-      padding: 0.125rem 0.5rem;
-      background: var(--ink);
-      color: var(--white);
+      padding: 0.125rem 0.75rem;
+      border-radius: 9rem;
+      background: var(--lavender);
+      color: var(--ink);
       font-size: 0.9375rem;
     }
     a {
-      color: var(--purple);
-      text-underline-offset: 0.15em;
+      text-decoration-color: var(--lavender);
+      text-underline-offset: 0.2em;
     }
     /* The whole card opens the workshop */
     a::before {
       content: '';
       position: absolute;
       inset: 0;
+      border-radius: inherit;
     }
     a:focus-visible {
       outline: none;
     }
     a:focus-visible::before {
-      outline: 3px solid var(--ink);
+      outline: 3px solid var(--yellow);
       outline-offset: 3px;
     }
   `,

@@ -18,8 +18,7 @@ import { SiteStore } from '../api/load';
   `,
   styles: `
     footer {
-      background: var(--ink);
-      color: var(--white);
+      background: var(--night);
       /* Room for the fixed button on phones */
       padding-block: 2.5rem calc(7rem + env(safe-area-inset-bottom));
     }

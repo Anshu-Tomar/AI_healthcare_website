@@ -9,7 +9,7 @@ import { Footer } from './layout/footer';
     <a class="skip" [routerLink]="[]" fragment="main">Skip to the content</a>
     <header class="wrap">
       <a routerLink="/">
-        <img src="/brand/logo.svg" alt="AI Healthcare Workshops" width="183" height="45" />
+        <img src="/brand/logo-light.svg" alt="AI Healthcare Workshops" width="183" height="45" />
       </a>
     </header>
     <main id="main" tabindex="-1"><router-outlet /></main>
@@ -22,14 +22,19 @@ import { Footer } from './layout/footer';
     header a {
       display: inline-block;
     }
+    @media (min-width: 48rem) {
+      header {
+        padding-block: 1.25rem 0.5rem;
+      }
+    }
     .skip {
       position: absolute;
       z-index: 3;
       top: -5rem;
       left: 0.5rem;
       padding: 0.75rem 1rem;
-      background: var(--ink);
-      color: var(--white);
+      background: var(--yellow);
+      color: var(--ink);
     }
     .skip:focus {
       top: 0.5rem;
