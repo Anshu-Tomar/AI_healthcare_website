@@ -1,0 +1,294 @@
+/* Fonts are on our own server: faster, and visitors' data does not go to a font company.
+   The "latin-ext" files contain the rupee sign. The browser loads them only when needed. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/bricolage-400-latin.woff2') format('woff2');
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/bricolage-400-latin-ext.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-2AF, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/bricolage-800-latin.woff2') format('woff2');
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/bricolage-800-latin-ext.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-2AF, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/plex-mono-500-latin.woff2') format('woff2');
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2BB-2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/plex-mono-500-latin-ext.woff2') format('woff2');
+  unicode-range: U+100-130, U+132-151, U+154-2AF, U+1E00-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+:root {
+  --lavender: #c9b8f4;
+  --ink: #1e1033;
+  --white: #ffffff;
+  --purple: #6a41c6;
+  --red: #cf1434;
+  --yellow: #ffe04a;
+  --dash-on-white: #1e103352;
+  --dash-on-ink: #c9b8f466;
+  --sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --gutter: 1rem;
+  --section: 3.5rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: 2rem;
+    --section: 5.5rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--lavender);
+  color: var(--ink);
+  font: 400 1.0625rem / 1.5 var(--sans);
+  overflow-wrap: anywhere; /* a very long word from admin must not cause side scroll */
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(1.875rem, 1.2rem + 3vw, 3.375rem);
+}
+
+h3 {
+  font-size: 1.375rem;
+  line-height: 1.15;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Elements we jump to with a link. They are not controls, so they need no outline. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+.wrap {
+  width: min(100% - 2 * var(--gutter), 68rem);
+  margin-inline: auto;
+}
+
+.section {
+  padding-block: var(--section);
+}
+
+/* Dates, fees and labels */
+.mono {
+  font-family: var(--mono);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* Yellow highlighter. Use it at most twice on one page. */
+mark {
+  color: inherit;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath fill='%23FFE04A' d='M1 .6 100 0l-1 9.5L0 10z'/%3E%3C/svg%3E")
+    no-repeat 0 78% / 100% 62%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.14em;
+  margin-inline: -0.14em;
+}
+
+/* White lab report paper with a zigzag bottom edge */
+.paper {
+  position: relative;
+  background: var(--white);
+  color: var(--ink);
+  padding: 1.25rem 1.25rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.paper::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 0.75rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 0h18v1L9 12 0 1z'/%3E%3C/svg%3E")
+    round no-repeat 0 0 / 18px 12px;
+}
+
+/* Rows with dashed lines between them */
+.rows > * + * {
+  border-top: 2px dashed var(--dash-on-white);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--red);
+  color: var(--white);
+  box-shadow: 0 4px 0 var(--ink);
+  font: 800 1.125rem / 1.15 var(--sans);
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.button:focus-visible {
+  outline-color: var(--ink);
+}
+
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Forms */
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 800;
+}
+
+.field input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background: var(--white);
+  color: var(--ink);
+  font: 400 1.0625rem / 1.4 var(--sans); /* smaller than 16px makes iPhones zoom in */
+}
+
+.field input:focus-visible {
+  outline-color: var(--purple);
+  outline-offset: 1px;
+}
+
+.field [aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.phone {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.field .check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.check input {
+  flex: none;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin: 0;
+  accent-color: var(--purple);
+}
+
+.error {
+  color: var(--red);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.error:empty {
+  display: none;
+}

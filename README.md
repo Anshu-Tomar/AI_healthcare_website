@@ -1,12 +1,13 @@
-# AI healthcare workshops
+# AI Healthcare Workshops
 
 Website for live online AI healthcare workshops. Visitors read about a workshop, register and pay by UPI.
 
 | Part | Technology | Status |
 |---|---|---|
-| Backend (`backend/`) | Python, FastAPI, REST API | Step 1: ready |
 | Database | PostgreSQL | Step 1: ready |
-| Website | Angular with SSR | Steps 2 and 3: not started |
+| Backend (`backend/`) | Python, FastAPI, REST API | Step 1: ready |
+| Website (`frontend/`): home and workshop pages | Angular 22 with SSR | Step 2: ready |
+| Website: registration form, payment, privacy page | Angular | Step 3: not started |
 | Admin pages | Angular | Step 4: not started (the admin API is ready) |
 | SEO and deployment | Docker | Step 5: not started |
 
@@ -30,11 +31,13 @@ docker compose exec api python -m app.cli seed
 docker compose exec api python -m app.cli create-admin
 ```
 
-Open <http://localhost:8000/api/docs> to try the API (only when `APP_ENV=development`).
+Open <http://localhost:4000> for the website, and <http://localhost:8000/api/docs> to try the API (only when `APP_ENV=development`).
 
 ## Run without Docker
 
-You need Python 3.12 or newer and PostgreSQL. Create `.env` as above. In `backend/`:
+You need Python 3.12 or newer, Node 22.22, 24.15 or 26 (or newer), and PostgreSQL. Create `.env` as above.
+
+**1. API**, in `backend/`:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
@@ -52,21 +55,68 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-## Tests
-
-The integration tests need a separate, empty PostgreSQL database. **They delete all data in it.**
+**2. Website**, in `frontend/`:
 
 ```bash
-TEST_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/workshops_test .venv/bin/pytest
+npm ci
 ```
+
+```bash
+npm start
+```
+
+Open <http://localhost:4200>.
+
+## Tests
+
+| Tests | Folder | Command |
+|---|---|---|
+| Backend: unit and integration (API + database) | `backend/` | `TEST_DATABASE_URL=... .venv/bin/pytest` |
+| Website: unit | `frontend/` | `npm test` |
+| Website: end to end (browser + website + API + database) | `frontend/` | `E2E_DATABASE_URL=... npm run e2e` |
+
+The first and the last need a PostgreSQL database with `test` in its name. **They delete all data in it.** The address looks like this: `postgresql+psycopg://USER:PASSWORD@localhost:5432/workshops_test`.
+
+Before the first end-to-end run, install the test browser:
+
+```bash
+npx playwright install chromium
+```
+
+## Settings
+
+All settings are environment variables. `.env.example` explains them. The website server uses these:
+
+| Name | Default | Meaning |
+|---|---|---|
+| `API_URL` | `http://localhost:8000` | Where the website server finds the API |
+| `NG_ALLOWED_HOSTS` | empty | Public addresses of the website, for example `www.example.com,example.com`. Any other address gets error 400. `localhost` always works. |
+| `PORT` | `4000` | Port of the website server |
+
+The browser never calls the API directly. The website server passes `/api` on to it, so both have the same address.
+
+## What visitors see
+
+| Situation | Home page |
+|---|---|
+| A workshop is upcoming | The nearest one with all details and "Register now" |
+| It is full | The button is "Join the waiting list" |
+| More are upcoming | "More workshops" with cards |
+| Its date is over | It moves to "Past workshops" |
+| Nothing is upcoming | "Next workshop coming soon" and the "Notify me" form |
+| A list is empty (agenda, FAQs...) | Its section is hidden |
+| The API is down | A friendly page with "Try again" (status 503) |
 
 ## Rules in the code
 
+- **Workshop text:** comes only from the database. A change shows on the next page load.
+- **Yellow highlighter:** marks the key words at the end of the hook, and the date.
 - **Seat:** taken when the person sends a UTR or the admin marks them as paid. When all seats are taken, the workshop is full.
 - **Past:** a workshop is past after midnight at the end of its date, in its own timezone.
 - **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. Check `seatsTaken` in admin.
 - **Payment link:** uses a secret token. The registration code alone opens nothing.
 - **UPI ID:** returned only for the payment screen of a registered person who has not paid.
+- **Ad values:** `utm_source`, `utm_medium` and `utm_campaign` stay in the page address, so no cookies are needed.
 - **Seed:** safe to run again. It never overwrites edits.
 - **Admin:** one account. Run `create-admin` again to change the password. This ends all sessions.
-- **Rate limit:** counters are in memory, so run one API process. If the API is behind a proxy, set `TRUSTED_PROXY_HOPS`.
+- **Rate limit:** counters are in memory, so run one API process. Set `TRUSTED_PROXY_HOPS` to the number of servers between the visitor and the API.

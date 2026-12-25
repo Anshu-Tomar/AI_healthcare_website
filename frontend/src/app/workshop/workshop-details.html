@@ -1,0 +1,111 @@
+@let w = workshop();
+@let action = label();
+
+<section class="hero wrap">
+  <h1>
+    {{ hook().start }}<mark>{{ hook().key }}</mark>
+  </h1>
+  <div class="intro">
+    <p class="title">{{ w.title }}</p>
+    <p class="text">{{ w.summary }}</p>
+    @if (action) {
+      <a class="button wide-only" [routerLink]="[]" fragment="register">{{ action }}</a>
+    } @else {
+      <p class="over">This workshop is over.</p>
+      <a class="button" routerLink="/">See the next workshop</a>
+    }
+  </div>
+  <app-tube class="tube" />
+  <app-workshop-slip class="side" [workshop]="w" />
+</section>
+
+@if (w.outcomes.length) {
+  <section class="learn section" aria-labelledby="learn-title">
+    <div class="wrap split">
+      <h2 id="learn-title">What you will learn</h2>
+      <ul class="rows">
+        @for (outcome of w.outcomes; track $index) {
+          <li>{{ outcome }}</li>
+        }
+      </ul>
+    </div>
+  </section>
+}
+
+@if (w.agenda.length || w.audience.length) {
+  <div class="plan wrap section">
+    @if (w.agenda.length) {
+      <section aria-labelledby="agenda-title">
+        <h2 id="agenda-title">Agenda</h2>
+        <ol class="scale">
+          @for (item of w.agenda; track $index) {
+            <li>
+              <span class="mono">{{ item.time }}</span>
+              {{ item.topic }}
+            </li>
+          }
+        </ol>
+      </section>
+    }
+    @if (w.audience.length) {
+      <section aria-labelledby="audience-title">
+        <h2 id="audience-title">Who it is for</h2>
+        <ul class="audience rows">
+          @for (group of w.audience; track $index) {
+            <li>{{ group }}</li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+}
+
+@if (action) {
+  <section class="register wrap" id="register" tabindex="-1" aria-labelledby="register-title">
+    <div class="paper">
+      <h2 id="register-title">{{ w.status === 'full' ? 'This workshop is full' : 'Fees' }}</h2>
+      @if (w.fees.length) {
+        <dl class="fees rows mono">
+          @for (fee of w.fees; track fee.label) {
+            <div>
+              <dt>{{ fee.label }}</dt>
+              <dd>{{ amount(fee.amount) }}</dd>
+            </div>
+          }
+        </dl>
+      }
+      @if (site().refundPolicy; as policy) {
+        <p class="text">{{ policy }}</p>
+      }
+    </div>
+  </section>
+}
+
+<section class="instructor wrap section split" aria-labelledby="instructor-title">
+  <h2 id="instructor-title">Your instructor</h2>
+  <div>
+    @if (w.instructor.photoUrl; as photo) {
+      <img [src]="photo" [alt]="w.instructor.name" width="112" height="112" loading="lazy" />
+    }
+    <h3>{{ w.instructor.name }}</h3>
+    <p class="text">{{ w.instructor.bio }}</p>
+  </div>
+</section>
+
+@if (w.faqs.length) {
+  <section class="wrap faqs split" aria-labelledby="faqs-title">
+    <h2 id="faqs-title">FAQs</h2>
+    <div class="paper rows">
+      @for (faq of w.faqs; track $index) {
+        <details>
+          <summary>{{ faq.question }}</summary>
+          <p class="text">{{ faq.answer }}</p>
+        </details>
+      }
+    </div>
+  </section>
+}
+
+@if (action) {
+  <app-register-bar [workshop]="w" />
+}

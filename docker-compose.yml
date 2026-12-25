@@ -19,5 +19,12 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: {condition: service_healthy}
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8000
+      NG_ALLOWED_HOSTS: ${NG_ALLOWED_HOSTS:-}
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on: [api]
 volumes:
   dbdata:
