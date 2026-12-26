@@ -2,14 +2,13 @@
 
 Website for live online AI healthcare workshops. Visitors read about a workshop, register and pay by UPI.
 
-| Part | Technology | Status |
-|---|---|---|
-| Database | PostgreSQL | Step 1: ready |
-| Backend (`backend/`) | Python, FastAPI, REST API | Step 1: ready |
-| Website (`frontend/`): home and workshop pages | Angular 22 with SSR | Step 2: ready |
-| Website: registration form, payment, privacy page | Angular | Step 3: ready |
-| Admin pages (`/admin`) | Angular | Step 4: ready |
-| SEO and deployment | Docker | Step 5: not started |
+| Part | Technology |
+|---|---|
+| Database | PostgreSQL |
+| API (`backend/`) | Python, FastAPI |
+| Website and admin pages (`frontend/`) | Angular 22 with SSR |
+
+[Run with Docker](#run-with-docker) · [Run without Docker](#run-without-docker) · [Put it online](#put-the-website-online) · [Tests](#tests) · [Settings](#settings) · [What visitors see](#what-visitors-see) · [Admin pages](#admin-pages) · [Rules in the code](#rules-in-the-code)
 
 ## Run with Docker
 
@@ -17,19 +16,13 @@ Website for live online AI healthcare workshops. Visitors read about a workshop,
 cp .env.example .env
 ```
 
-Change the password in `.env` (in both places). Then:
+In `.env`, change the database password (in both places), and choose your login: `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Then:
 
 ```bash
 docker compose up --build -d
 ```
 
-```bash
-docker compose exec api python -m app.cli seed
-```
-
-```bash
-docker compose exec api python -m app.cli create-admin
-```
+The first start creates the tables, the first workshop and your login.
 
 Open <http://localhost:4000/admin>, log in, and go to "Settings": fill in your UPI ID, your UPI name and the contact email. They are saved in the database, not in the code. Until the UPI ID is set, people can register, but they cannot pay.
 
@@ -50,11 +43,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
 ```bash
-.venv/bin/python -m app.cli seed
-```
-
-```bash
-.venv/bin/python -m app.cli create-admin
+.venv/bin/python -m app.cli setup
 ```
 
 ```bash
@@ -72,6 +61,72 @@ npm start
 ```
 
 Open <http://localhost:4200>, and <http://localhost:4200/admin> for the admin pages.
+
+## Put the website online
+
+You need a domain name, for example `example.com`, and one of these two:
+
+### A. A hosting service, for example Railway
+
+Create three parts in one project, all in the same region:
+
+| Part | Made from | Public | Settings |
+|---|---|---|---|
+| Database | PostgreSQL 16 or newer | no | |
+| API | Folder `backend/`, it has a `Dockerfile` | no | `DATABASE_URL`: the private address of the database<br>`ADMIN_EMAIL`, `ADMIN_PASSWORD`: your login<br>`TRUSTED_PROXY_HOPS`: `2` |
+| Website | Folder `frontend/`, it has a `Dockerfile` | yes | `SITE_URL`: the public address, `https://www.example.com`<br>`API_URL`: the private address of the API with its port |
+
+- Address for the health check: `/api/health` for the API and `/healthz` for the website.
+- Run only one copy of the API. 512 MB of memory is enough for each part.
+- Without your own domain, use the address that the hosting service gives you as `SITE_URL`.
+
+### B. Your own server with Docker
+
+It needs 2 GB of memory or more, the open ports 80 and 443, and [Docker](https://docs.docker.com/engine/install/).
+
+1. At the company where you bought the domain, let `example.com` and `www.example.com` lead to the IP address of the server.
+2. On the server, copy this project (`git clone`), and create `.env` as in "Run with Docker".
+3. In `.env`, also set `SITE_URL`, and remove the `#` before `COMPOSE_FILE` and `DOMAINS`.
+4. Start it:
+
+```bash
+docker compose up --build -d
+```
+
+This adds [Caddy](https://caddyserver.com), which gets the HTTPS certificate by itself, and a backup every day.
+
+### After the first start
+
+1. Open `/admin`, log in, and fill in "Settings": UPI ID, UPI name and contact email.
+2. Look at the log of the API: "Admin login from 49.36.1.2: ok". This must be the internet address of your own phone or computer. If not, change `TRUSTED_PROXY_HOPS` by one. Without this, the server counts all visitors as one person, and stops everybody after 20 forms in 10 minutes.
+3. Register once yourself, scan the QR code, and then delete the test person on the page "People".
+4. Send the link of your website to yourself on WhatsApp, and look at the preview. Apps keep a preview for some time, so a change can show later.
+5. Open [Google Search Console](https://search.google.com/search-console), add your domain, and add the sitemap: `https://www.example.com/sitemap.xml`.
+6. In `frontend/src/app/layout/privacy.ts`, add the hosting company to "Who can see it". With your own server, also write that backups are deleted after 30 days.
+
+### Updates
+
+- **A:** the hosting service builds the website again when the code on GitHub changes.
+- **B:** `git pull`, and then `docker compose up --build -d`. The database stays.
+
+### Backup
+
+- **A:** turn on the backups of the hosting service for the database, and check that your plan has them (Railway: not in the Hobby plan). Without backups, download the CSV file on the page "People" often.
+- **B:** the folder `backups/` gets one file every day and keeps it for 30 days. Copy it to another place, because a broken server can lose both. It has the names and numbers of people, so keep it private.
+
+To go back to a backup (B). **This replaces everything in the database:**
+
+```bash
+docker compose stop api
+```
+
+```bash
+sudo cat backups/2027-01-17.dump | docker compose exec -T db pg_restore --clean --if-exists -U workshops -d workshops
+```
+
+```bash
+docker compose start api
+```
 
 ## Tests
 
@@ -96,7 +151,7 @@ All settings are environment variables. `.env.example` explains them. The websit
 | Name | Default | Meaning |
 |---|---|---|
 | `API_URL` | `http://localhost:8000` | Where the website server finds the API |
-| `NG_ALLOWED_HOSTS` | empty | Public addresses of the website, for example `www.example.com,example.com`. Any other address gets error 400. `localhost` always works. |
+| `SITE_URL` | empty | The public address of the website, for example `https://www.example.com`. Without it, only `localhost` works. |
 | `PORT` | `4000` | Port of the website server |
 
 The browser never calls the API directly. The website server passes `/api` on to it, so both have the same address.
@@ -141,10 +196,15 @@ Open `/admin` and log in. A change shows on the website at the next page load.
 
 **Ads:** the page "People" shows the link for your ad. Give each ad its own name at the end of the link (`utm_campaign=ad-1`, `utm_campaign=ad-2`). "Which ad worked?" then counts the people of each ad.
 
-**A new password:** run `create-admin` again. This ends all sessions.
+**A new password:** change `ADMIN_PASSWORD` and start the API again. This ends all sessions. Without these settings, use `python -m app.cli create-admin`.
 
 ## Rules in the code
 
+- **One address:** visitors who open another address of the website (`example.com`, or the address of the hosting service) get to `SITE_URL`. The ad values stay in the link.
+- **Google and link previews:** the texts are in `frontend/src/app/layout/page-head.ts`. `/sitemap.xml` lists all public workshops. Payment, "Continue my payment" and admin pages are not for Google.
+- **Picture for links:** the API draws it from the database (`backend/app/link_picture.py`). When the hook, date, time, fee or status changes, the picture gets a new address, so apps load the new one. `base.png` in `backend/app/picture/` is a picture of `base.svg` with 1200 x 630 pixels.
+- **Only our own scripts run:** every page gets a new secret number, see `frontend/src/server/security.ts`. If you add a tool from another company, for example Google Analytics, you must also allow it there.
+- **Many visitors at the same time:** 10 requests use the database at once, and the others wait for a moment. See `backend/app/db.py`.
 - **Workshop text:** comes only from the database. A change shows on the next page load.
 - **Yellow:** at most two places on one screen: the key words at the end of the hook, and the dot in the logo.
 - **Colours:** change them at the top of `frontend/src/styles.css`.
@@ -160,7 +220,7 @@ Open `/admin` and log in. A change shows on the website at the next page load.
 - **Second try:** when the answer to a registration gets lost on a bad connection, the next try opens the same registration. The browser sends the same secret token again.
 - **Same number twice:** one WhatsApp number can register once for each workshop.
 - **QR code:** a black and white PNG picture, made in the browser. Many UPI apps accept a saved QR picture only up to ₹2,000. For higher fees, people can scan the code from another screen or use the UPI ID.
-- **Privacy page:** the text is in `frontend/src/app/layout/privacy.ts`. Change it when a form saves something new. When you choose a hosting company, add it to "Who can see it".
+- **Privacy page:** the text is in `frontend/src/app/layout/privacy.ts`. Change it when a form saves something new.
 - **UPI ID:** returned only for the payment screen of a registered person who has not paid.
 - **Ad values:** `utm_source`, `utm_medium` and `utm_campaign` stay in the page address, so no cookies are needed.
 - **Seed:** safe to run again. It never overwrites edits.

@@ -1,0 +1,39 @@
+# Only for your own server on the internet: adds HTTPS and a backup every day. See README.md.
+services:
+  api:
+    environment:
+      APP_ENV: production
+      TRUSTED_PROXY_HOPS: 2 # Caddy and the website server
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAINS: ${DOMAINS:?Set DOMAINS in .env}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [web]
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    volumes: ["./backups:/backups"]
+    depends_on:
+      db: {condition: service_healthy}
+    # One file for each day. After 30 days it is deleted, so deleted people are gone there too.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        umask 077
+        sleep 60 # The first start still creates the tables.
+        while true; do
+          pg_dump -Fc -f /backups/new && mv /backups/new /backups/$$(date +%F).dump
+          find /backups -name '*.dump' -mtime +30 -delete
+          sleep 86400
+        done
+volumes:
+  certificates:

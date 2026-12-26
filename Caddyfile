@@ -1,0 +1,4 @@
+# Used by docker-compose.server.yml. Caddy gets the HTTPS certificates and renews them by itself.
+{$DOMAINS} {
+	reverse_proxy web:4000
+}

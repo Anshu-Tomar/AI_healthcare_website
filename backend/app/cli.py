@@ -1,4 +1,5 @@
-"""python -m app.cli seed          add the first workshop and the refund rule
+"""python -m app.cli setup         prepare the server (runs at every start, see Dockerfile)
+python -m app.cli seed          add the first workshop and the refund rule
 python -m app.cli create-admin  create the admin, or change email and password"""
 import getpass
 import json
@@ -8,10 +9,11 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .db import SessionLocal
-from .models import SiteSettings, Workshop
+from .models import Admin, SiteSettings, Workshop
 from .schemas import SettingsIn, WorkshopIn
-from .security import set_admin
+from .security import password_ok, set_admin
 
 SEED = Path(__file__).parent.parent / "seed" / "seed.json"
 
@@ -30,10 +32,29 @@ def seed(db: Session) -> int:
     return added
 
 
+def setup(db: Session) -> None:
+    """The first workshop goes only into an empty database. ADMIN_EMAIL and ADMIN_PASSWORD create
+    the admin, or change the login when they are different from the saved one."""
+    if not db.scalar(select(Workshop.id).limit(1)):
+        seed(db)
+        print("The first workshop is ready.")
+    email, password = settings.admin_email, settings.admin_password
+    if email and password and not password_ok(db, email, password):
+        set_admin(db, email, password)
+        print("The admin login is saved.")
+    if not db.get(Admin, 1):
+        print("There is no admin yet. Set ADMIN_EMAIL and ADMIN_PASSWORD, and start again.")
+
+
 def main() -> None:
     command = sys.argv[1] if len(sys.argv) == 2 else ""
     with SessionLocal() as db:
-        if command == "seed":
+        if command == "setup":
+            try:
+                setup(db)
+            except ValueError as e:
+                sys.exit(f"ADMIN_PASSWORD: {e}")
+        elif command == "seed":
             print(f"Workshops added: {seed(db)}")
         elif command == "create-admin":
             email = input("Admin email: ")

@@ -1,5 +1,6 @@
 import csv
 import io
+import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -13,16 +14,20 @@ from . import services
 from .config import settings
 from .db import Database
 from .models import NotifyRequest, Registration, SiteSettings, WaitlistEntry, Workshop
-from .ratelimit import limit
+from .ratelimit import client_ip, limit
 from .security import COOKIE, SESSION_HOURS, end_session, password_ok, require_admin, start_session
 
+log = logging.getLogger("uvicorn.error")  # the normal log of the server
 public = APIRouter(prefix="/api/admin")
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
 
 
 @public.post("/login", response_model=s.Message, dependencies=[Depends(limit("login", 10, 900))])
-def login(data: s.LoginIn, response: Response, db: Database):
-    if not password_ok(db, data.email, data.password):
+def login(data: s.LoginIn, request: Request, response: Response, db: Database):
+    ok = password_ok(db, data.email, data.password)
+    # Your own address here means that TRUSTED_PROXY_HOPS is correct.
+    log.info("Admin login from %s: %s", client_ip(request), "ok" if ok else "wrong email or password")
+    if not ok:
         raise HTTPException(401, "Wrong email or password.")
     # SameSite=strict: other websites cannot send requests as the admin (CSRF).
     response.set_cookie(COOKIE, start_session(db), max_age=SESSION_HOURS * 3600, httponly=True,
