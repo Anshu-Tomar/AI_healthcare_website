@@ -42,11 +42,14 @@ import { formatAmount, formatDate, formatDuration, formatTime } from '../shared/
             }
           </div>
           @if (workshop().fees.length) {
-            <div class="fee">
+            <div class="fee" [class.named]="workshop().fees[0].label">
               <dt>Fee</dt>
               @for (fee of workshop().fees; track fee.label) {
                 <dd>
-                  <span>{{ fee.label }}</span>&ngsp;<b>{{ amount(fee.amount) }}</b>
+                  @if (fee.label) {
+                    <span>{{ fee.label }}</span>&ngsp;
+                  }
+                  <b>{{ amount(fee.amount) }}</b>
                 </dd>
               }
             </div>
@@ -135,7 +138,7 @@ import { formatAmount, formatDate, formatDuration, formatTime } from '../shared/
       dl > .when {
         flex: 0 0 19rem;
       }
-      dl > .fee {
+      dl > .named {
         flex: 0 0 16rem;
       }
     }

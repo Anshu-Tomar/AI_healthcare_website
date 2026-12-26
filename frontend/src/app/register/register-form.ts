@@ -66,10 +66,12 @@ export class RegisterForm implements OnInit {
     this.form.controls.phone.valueChanges.subscribe(() => (this.token = newToken()));
   }
 
-  /** With one fee, there is nothing to choose. */
+  /** With one fee, there is nothing to choose, and the fee needs no label. */
   ngOnInit(): void {
     const { fees } = this.workshop();
-    if (fees.length === 1) this.form.controls.feeLabel.setValue(fees[0].label);
+    if (fees.length !== 1) return;
+    this.form.controls.feeLabel.clearValidators();
+    this.form.controls.feeLabel.setValue(fees[0].label);
   }
 
   protected send(): void {

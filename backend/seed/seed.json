@@ -40,7 +40,7 @@
         {"time": "110-120 min", "topic": "Your questions"}
       ],
       "fees": [
-        {"label": "For everyone", "amount": 795}
+        {"amount": 795}
       ],
       "seatsTotal": 20,
       "instructor": {
@@ -49,9 +49,11 @@
       },
       "faqs": [
         {"question": "Do I need coding?", "answer": "No. You run a ready notebook in Google Colab. A laptop is best, and you need a free Google account."},
+        {"question": "Is the class in Hindi or English?", "answer": "The class is in English."},
         {"question": "How do I join the class?", "answer": "The class is live on Zoom. After we confirm your seat, we send you the Zoom link on WhatsApp."},
         {"question": "Can I join from my phone?", "answer": "Yes, Zoom works on a phone. But for the project in Google Colab, a laptop is best."},
-        {"question": "Is the fee the same for everyone?", "answer": "Yes. Students and professionals pay the same fee."},
+        {"question": "Will I get a recording?", "answer": "No. The class is live only, so please join on time."},
+        {"question": "Will I get a certificate?", "answer": "No, this class has no certificate."},
         {"question": "When do I pay?", "answer": "You pay by UPI right after you register. We confirm your seat after we check the payment."},
         {"question": "Can I get a refund?", "answer": "Yes. You get a full refund if we cannot confirm your seat, if we cancel the class, or if you cancel at least 48 hours before the class."},
         {"question": "What happens when all seats are taken?", "answer": "We close registration. You can still join the waiting list, and we message you on WhatsApp if a seat opens."},

@@ -37,7 +37,7 @@ def test_seed_is_valid_and_never_overwrites(client, db, monkeypatch):
     assert hero["slug"] == "ai-disease-risk-jan-2027"
     assert (hero["startTime"], hero["mode"], hero["seatsTotal"]) == ("17:00", "Live on Zoom", 20)
     assert len(hero["agenda"]) == 7
-    assert [f["amount"] for f in hero["fees"]] == [795]
+    assert hero["fees"] == [{"label": "", "amount": 795, "paymentUrl": None}]
     answers = {f["question"]: f["answer"] for f in hero["faqs"]}
     assert "right after you register" in answers["When do I pay?"]
 
@@ -272,7 +272,17 @@ def test_wrong_email_gets_a_simple_message(client, make, email):
 
 def test_unknown_fee(client, make):
     make()
-    assert register(client, feeLabel="Free").json()["detail"]["code"] == "unknown_fee"
+    for label in ("Free", ""):
+        assert register(client, feeLabel=label).json()["detail"]["code"] == "unknown_fee"
+
+
+def test_one_fee_needs_no_label(client, admin, make, upi):
+    w = make(fees=[{"amount": 795}])
+    token = register(client, feeLabel="").json()["paymentToken"]
+    payment = client.get(f"/api/payments/{token}").json()
+    assert (payment["feeLabel"], payment["amount"]) == ("", 795)
+    assert "&am=795&" in payment["upi"]["link"]
+    assert admin.get(f"/api/admin/workshops/{w['id']}/registrations").json()[0]["amount"] == 795
 
 
 def test_spam_field(client, admin, make):

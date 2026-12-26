@@ -47,6 +47,11 @@ describe('PaymentPage', () => {
     expect(document.activeElement).toBe(page.querySelector('h1'));
   });
 
+  it('pay: a fee without a label is only the amount', async () => {
+    const { texts } = await show({ feeLabel: '', amount: 795 });
+    expect(texts('dd')[2]).toBe('₹795');
+  });
+
   it('pay: shows the payment link of the fee when there is one', async () => {
     const { field } = await show({ paymentUrl: 'https://example.com/pay' });
     expect(field('a[target=_blank]').getAttribute('href')).toBe('https://example.com/pay');

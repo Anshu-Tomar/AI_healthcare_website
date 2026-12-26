@@ -11,9 +11,8 @@ const states: Record<string, (admin: Admin) => Promise<string>> = {
     return '/';
   },
   'one seat left, one fee': async (admin) => {
-    const fees = [{ label: 'For everyone', amount: 795 }];
-    const w = await admin.add({ seatsTotal: 2, fees });
-    await admin.registerAndPay(w.slug, { feeLabel: 'For everyone' });
+    const w = await admin.add({ seatsTotal: 2, fees: [{ amount: 795 }] });
+    await admin.registerAndPay(w.slug, { feeLabel: '' });
     return '/';
   },
   full: async (admin) => {
@@ -136,7 +135,7 @@ test('the form with errors, and with a chosen fee', async ({ page, admin }) => {
 });
 
 test('on a common phone the whole form is on one screen', async ({ page, admin }) => {
-  await admin.add({ fees: [{ label: 'For everyone', amount: 795 }] });
+  await admin.add({ fees: [{ amount: 795 }] });
   await page.setViewportSize({ width: 360, height: 720 });
   await open(page, '/');
   await page.getByRole('link', { name: 'Register now' }).tap();

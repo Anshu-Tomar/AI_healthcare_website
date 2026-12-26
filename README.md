@@ -136,7 +136,7 @@ After the registration, the payment screen (`/payment/...`) shows:
 - **Colours:** change them at the top of `frontend/src/styles.css`.
 - **Seat:** taken when the person sends a UTR or the admin marks them as paid. When all seats are taken, the workshop is full.
 - **Free seats:** the API sends `seatsLeft` only when half of the seats or fewer are free, so a new workshop does not look empty.
-- **Fees:** with one fee, the form asks for no choice. With two or more, people choose one.
+- **Fees:** one fee needs no label, and the form asks for no choice. With two or more fees, each one needs a label, and people choose.
 - **Refund promise:** "If we cannot confirm your seat, we will refund your payment and send a screenshot of the refund to your WhatsApp number." The organiser does this by hand. The text is in `frontend/src/app/payment/payment-page.html`.
 - **Past:** a workshop is past after midnight at the end of its date, in its own timezone.
 - **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. Check `seatsTaken` in admin.

@@ -71,7 +71,7 @@ class AgendaItem(Api):
 
 
 class Fee(Api):
-    label: text(100)
+    label: text(100, 0) = ""  # not needed when there is only one fee
     amount: int = Field(ge=1, le=100_000)
     payment_url: OptionalUrl = None
 
@@ -126,7 +126,7 @@ class WorkshopIn(ApiIn, WorkshopFields):
     @model_validator(mode="after")
     def check_fees(self):
         labels = [f.label.lower() for f in self.fees]
-        if len(labels) != len(set(labels)):
+        if len(labels) > 1 and (len(labels) != len(set(labels)) or "" in labels):
             raise ValueError("Each fee needs a different label.")
         if self.status != "draft" and not self.fees:
             raise ValueError("Add at least one fee before you publish.")
@@ -178,7 +178,7 @@ class ContactIn(ApiIn):
 
 class RegistrationIn(ContactIn):
     email: Email
-    fee_label: text(100)
+    fee_label: text(100, 0) = ""
     # Made by the browser, so it can safely try again: see register() in routes_public.py.
     payment_token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{32,64}$")] | None = None
 

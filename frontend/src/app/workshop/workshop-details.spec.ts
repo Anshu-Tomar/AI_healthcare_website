@@ -25,9 +25,23 @@ describe('WorkshopDetails', () => {
     fixture.componentRef.setInput('workshop', { ...workshop, ...changes });
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
-    const list = (selector: string) =>
-      [...page.querySelectorAll(selector)].map((e) => e.textContent?.trim());
-    return { page, titles: list('h2'), buttons: list('.button') };
+    const clean = (e: Element | null) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const list = (selector: string, parent: Element = page) =>
+      [...parent.querySelectorAll(selector)].map(clean);
+    /** { Mode: 'Live online', Seats: '20', ... } */
+    const tiles = Object.fromEntries(
+      [...page.querySelectorAll('app-workshop-facts dl > div')].map((tile) => [
+        clean(tile.querySelector('dt')),
+        list('dd', tile).join(' '),
+      ]),
+    );
+    return {
+      page,
+      titles: list('h2'),
+      buttons: list('.button'),
+      tiles,
+      text: (selector: string) => clean(page.querySelector(selector)),
+    };
   }
 
   it('upcoming: shows all sections and "Register now"', async () => {
@@ -55,18 +69,23 @@ describe('WorkshopDetails', () => {
 
   it.each<[string, string, string, Partial<Workshop>]>([
     ['Only 20 seats Hurry up!', 'Only for the first 20 people.', '20', {}],
-    ['7 seats left Hurry up!', 'Only 7 seats left.', '207 left', { seatsLeft: 7 }],
-    ['1 seat left Hurry up!', 'Only 1 seat left.', '201 left', { seatsLeft: 1 }],
+    ['7 seats left Hurry up!', 'Only 7 seats left.', '20 7 left', { seatsLeft: 7 }],
+    ['1 seat left Hurry up!', 'Only 1 seat left.', '20 1 left', { seatsLeft: 1 }],
     ['', '', '20', { status: 'full' }],
     ['', '', '', { status: 'completed' }],
   ])('says how many seats there are: "%s"', async (badge, form, tile, changes) => {
-    const { page } = await show(changes);
-    const text = (selector: string) =>
-      page.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const { text, tiles } = await show(changes);
     expect(text('app-seats-badge')).toBe(badge && `${badge} Go to the form`);
     expect(text('.seats b')).toBe(form);
-    const seats = [...page.querySelectorAll('dl > div')].find((e) => /^Seats/.test(e.textContent!));
-    expect(seats?.textContent?.replace('Seats', '') ?? '').toBe(tile);
+    expect(tiles['Seats'] ?? '').toBe(tile);
+  });
+
+  it.each<[string, Workshop['fees']]>([
+    ['₹795', [{ label: '', amount: 795 }]],
+    ['Early bird ₹795', [{ label: 'Early bird', amount: 795 }]],
+    ['Student ₹299 Professional ₹499', workshop.fees],
+  ])('shows the fee: %s', async (expected, fees) => {
+    expect((await show({ fees })).tiles['Fee']).toBe(expected);
   });
 
   it('completed: no registration, no fees, no "announced soon"', async () => {

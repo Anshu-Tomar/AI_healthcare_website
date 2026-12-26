@@ -31,7 +31,7 @@ async function readQr(page: Page, picture: Buffer): Promise<string> {
 
 test('from the ad to a confirmed seat', async ({ page, context, admin }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const w = await admin.add({ fees: [{ label: 'For everyone', amount: 795 }] });
+  const w = await admin.add({ fees: [{ amount: 795 }] });
   await page.goto('/?utm_source=instagram&utm_medium=paid&utm_campaign=jan');
   await page.getByRole('link', { name: 'Register now' }).tap();
   await expect(page.getByRole('radio')).toHaveCount(0); // one fee: nothing to choose
@@ -48,7 +48,7 @@ test('from the ad to a confirmed seat', async ({ page, context, admin }) => {
     fullName: 'Asha Rao',
     email: 'asha@example.com',
     phone: '9876543210',
-    feeLabel: 'For everyone',
+    feeLabel: '',
     amount: 795,
     status: 'registered',
     utmSource: 'instagram',
