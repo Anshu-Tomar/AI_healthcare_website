@@ -1,6 +1,8 @@
+import asyncio
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 from conftest import editable, person
 from fastapi.testclient import TestClient
@@ -287,6 +289,18 @@ def test_notify_me(client, admin):
     assert client.post("/api/notify", json=body).status_code == 201
     assert client.post("/api/notify", json=body).status_code == 201
     assert len(admin.get("/api/admin/notify").json()) == 1
+
+
+def test_many_visitors_in_the_same_moment(make):
+    """After a post on Instagram. Without the "slots" in db.py, all requests wait for each other."""
+    make()
+
+    async def visit():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as c:
+            return await asyncio.gather(*(c.get("/api/home") for _ in range(80)))
+
+    answers = asyncio.run(asyncio.wait_for(visit(), 10))
+    assert [r.status_code for r in answers] == [200] * 80
 
 
 # ---------- Privacy ----------

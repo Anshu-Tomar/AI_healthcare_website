@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from . import schemas as s
 from . import services
-from .db import get_db
+from .db import Database
 from .models import NotifyRequest, Registration, WaitlistEntry, Workshop, registration_number
 from .ratelimit import hit, limit
 
@@ -58,18 +58,18 @@ def check_fee(w: Workshop, label: str) -> dict:
 
 
 @router.get("/health")
-def health(db: Session = Depends(get_db)):
+def health(db: Database):
     db.execute(select(1))
     return {"ok": True}
 
 
 @router.get("/site", response_model=s.SiteOut)
-def site(db: Session = Depends(get_db)):
+def site(db: Database):
     return services.get_site(db)
 
 
 @router.get("/home", response_model=s.HomeOut)
-def home(db: Session = Depends(get_db)):
+def home(db: Database):
     taken = services.seats_taken(db)
     rows = db.scalars(select(Workshop).order_by(Workshop.date, Workshop.start_time, Workshop.id)).all()
     states = [(w, services.public_state(w, taken.get(w.id, 0))) for w in rows]
@@ -83,13 +83,13 @@ def home(db: Session = Depends(get_db)):
 
 
 @router.get("/workshops/{slug}", response_model=s.WorkshopPublic)
-def workshop(slug: str, db: Session = Depends(get_db)):
+def workshop(slug: str, db: Database):
     return details(db, *public_workshop(db, slug))
 
 
 @router.post("/workshops/{slug}/registrations", response_model=s.RegistrationOut,
              status_code=201, dependencies=[form_limit])
-def register(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
+def register(slug: str, data: s.RegistrationIn, db: Database):
     reject_spam(data)
     w, state = public_workshop(db, slug)
     if state == "full":
@@ -118,7 +118,7 @@ def register(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
 
 @router.post("/workshops/{slug}/waitlist", response_model=s.Message,
              status_code=201, dependencies=[form_limit])
-def join_waitlist(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
+def join_waitlist(slug: str, data: s.RegistrationIn, db: Database):
     reject_spam(data)
     w, state = public_workshop(db, slug)
     if state == "upcoming":
@@ -141,7 +141,7 @@ def join_waitlist(slug: str, data: s.RegistrationIn, db: Session = Depends(get_d
 
 
 @router.post("/notify", response_model=s.Message, status_code=201, dependencies=[form_limit])
-def notify_me(data: s.ContactIn, db: Session = Depends(get_db)):
+def notify_me(data: s.ContactIn, db: Database):
     reject_spam(data)
     db.add(NotifyRequest(**contact_fields(data)))
     try:
@@ -176,7 +176,7 @@ def payment_out(db: Session, reg: Registration) -> s.PaymentOut:
 
 
 @router.post("/payments/find", response_model=s.RegistrationOut, dependencies=[form_limit])
-def continue_payment(data: s.FindPaymentIn, db: Session = Depends(get_db)):
+def continue_payment(data: s.FindPaymentIn, db: Database):
     """'Continue my payment', for people who closed the payment page."""
     # The codes are numbers in a row. This stops someone from trying them all with one phone number.
     hit("find", data.phone, 10, 3600)
@@ -188,12 +188,12 @@ def continue_payment(data: s.FindPaymentIn, db: Session = Depends(get_db)):
 
 
 @router.get("/payments/{token}", response_model=s.PaymentOut, dependencies=[payment_limit])
-def get_payment(token: str, db: Session = Depends(get_db)):
+def get_payment(token: str, db: Database):
     return payment_out(db, find_payment(db, token))
 
 
 @router.post("/payments/{token}/utr", response_model=s.PaymentOut, dependencies=[form_limit])
-def submit_utr(token: str, data: s.UtrIn, db: Session = Depends(get_db)):
+def submit_utr(token: str, data: s.UtrIn, db: Database):
     """Save the UTR, even if the last seat was taken a moment ago.
 
     At this point the person says they already sent money. Refusing would lose

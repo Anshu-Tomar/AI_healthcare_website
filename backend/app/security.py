@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from .db import get_db
+from .db import Database
 from .models import Admin, AdminSession
 from .services import now
 
@@ -57,7 +57,7 @@ def end_session(db: Session, token: str) -> None:
     db.commit()
 
 
-def require_admin(request: Request, db: Session = Depends(get_db)) -> None:
+def require_admin(request: Request, db: Database) -> None:
     session = db.get(AdminSession, _digest(request.cookies.get(COOKIE, "")))
     if session is None or session.expires_at < now():
         raise HTTPException(401, "Please log in.")

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from . import schemas as s
 from . import services
 from .config import settings
-from .db import get_db
+from .db import Database
 from .models import NotifyRequest, Registration, SiteSettings, WaitlistEntry, Workshop
 from .ratelimit import limit
 from .security import COOKIE, SESSION_HOURS, end_session, password_ok, require_admin, start_session
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
 
 
 @public.post("/login", response_model=s.Message, dependencies=[Depends(limit("login", 10, 900))])
-def login(data: s.LoginIn, response: Response, db: Session = Depends(get_db)):
+def login(data: s.LoginIn, response: Response, db: Database):
     if not password_ok(db, data.email, data.password):
         raise HTTPException(401, "Wrong email or password.")
     # SameSite=strict: other websites cannot send requests as the admin (CSRF).
@@ -31,7 +31,7 @@ def login(data: s.LoginIn, response: Response, db: Session = Depends(get_db)):
 
 
 @public.post("/logout", response_model=s.Message)
-def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+def logout(request: Request, response: Response, db: Database):
     end_session(db, request.cookies.get(COOKIE, ""))
     response.delete_cookie(COOKIE, path="/api/admin")
     return s.Message(message="Logged out.")
@@ -45,12 +45,12 @@ def me():
 # ---------- Settings ----------
 
 @router.get("/settings", response_model=s.SettingsOut)
-def read_settings(db: Session = Depends(get_db)):
+def read_settings(db: Database):
     return services.get_site(db)
 
 
 @router.put("/settings", response_model=s.SettingsOut)
-def save_settings(data: s.SettingsIn, db: Session = Depends(get_db)):
+def save_settings(data: s.SettingsIn, db: Database):
     row = db.merge(SiteSettings(id=1, **data.model_dump()))
     db.commit()
     return row
@@ -92,24 +92,24 @@ def save(db: Session, w: Workshop) -> s.WorkshopAdmin:
 
 
 @router.get("/workshops", response_model=list[s.WorkshopAdmin])
-def list_workshops(db: Session = Depends(get_db)):
+def list_workshops(db: Database):
     people = services.people_counts(db)
     return [admin_view(w, people.get(w.id, {}))
             for w in db.scalars(select(Workshop).order_by(Workshop.date.desc(), Workshop.id.desc()))]
 
 
 @router.post("/workshops", response_model=s.WorkshopAdmin, status_code=201)
-def add_workshop(data: s.WorkshopIn, db: Session = Depends(get_db)):
+def add_workshop(data: s.WorkshopIn, db: Database):
     return save(db, Workshop(**data.model_dump(), is_hidden=False))
 
 
 @router.get("/workshops/{workshop_id}", response_model=s.WorkshopAdmin)
-def read_workshop(workshop_id: int, db: Session = Depends(get_db)):
+def read_workshop(workshop_id: int, db: Database):
     return show(db, find(db, Workshop, workshop_id))
 
 
 @router.put("/workshops/{workshop_id}", response_model=s.WorkshopAdmin)
-def edit_workshop(workshop_id: int, data: s.WorkshopIn, db: Session = Depends(get_db)):
+def edit_workshop(workshop_id: int, data: s.WorkshopIn, db: Database):
     w = find(db, Workshop, workshop_id)
     for name, value in data.model_dump().items():
         setattr(w, name, value)
@@ -117,7 +117,7 @@ def edit_workshop(workshop_id: int, data: s.WorkshopIn, db: Session = Depends(ge
 
 
 @router.post("/workshops/{workshop_id}/duplicate", response_model=s.WorkshopAdmin, status_code=201)
-def duplicate_workshop(workshop_id: int, db: Session = Depends(get_db)):
+def duplicate_workshop(workshop_id: int, db: Database):
     """The copy is a draft, so it is not public until the admin checks it."""
     w = find(db, Workshop, workshop_id)
     used = set(db.scalars(select(Workshop.slug)))
@@ -129,7 +129,7 @@ def duplicate_workshop(workshop_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/workshops/{workshop_id}/hidden", response_model=s.WorkshopAdmin)
-def hide_workshop(workshop_id: int, data: s.HideIn, db: Session = Depends(get_db)):
+def hide_workshop(workshop_id: int, data: s.HideIn, db: Database):
     w = find(db, Workshop, workshop_id)
     w.is_hidden = data.hidden
     return save(db, w)
@@ -144,12 +144,12 @@ def registrations_of(db: Session, workshop_id: int):
 
 
 @router.get("/workshops/{workshop_id}/registrations", response_model=list[s.RegistrationAdmin])
-def list_registrations(workshop_id: int, db: Session = Depends(get_db)):
+def list_registrations(workshop_id: int, db: Database):
     return registrations_of(db, workshop_id)
 
 
 @router.get("/workshops/{workshop_id}/registrations.csv")
-def export_csv(workshop_id: int, db: Session = Depends(get_db)):
+def export_csv(workshop_id: int, db: Database):
     columns = ["code", "full_name", "phone", "email", "fee_label", "amount", "status", "utr",
                "utm_source", "utm_medium", "utm_campaign", "created_at", "paid_at"]
     w = find(db, Workshop, workshop_id)
@@ -172,19 +172,19 @@ def export_csv(workshop_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/workshops/{workshop_id}/waitlist", response_model=list[s.WaitlistOut])
-def list_waitlist(workshop_id: int, db: Session = Depends(get_db)):
+def list_waitlist(workshop_id: int, db: Database):
     find(db, Workshop, workshop_id)
     return db.scalars(select(WaitlistEntry).where(WaitlistEntry.workshop_id == workshop_id)
                       .order_by(WaitlistEntry.id)).all()
 
 
 @router.get("/notify", response_model=list[s.ContactOut])
-def list_notify(db: Session = Depends(get_db)):
+def list_notify(db: Database):
     return db.scalars(select(NotifyRequest).order_by(NotifyRequest.id)).all()
 
 
 @router.put("/registrations/{item_id}/status", response_model=s.RegistrationAdmin)
-def set_status(item_id: int, data: s.StatusIn, db: Session = Depends(get_db)):
+def set_status(item_id: int, data: s.StatusIn, db: Database):
     reg = find(db, Registration, item_id)
     if data.status != reg.status:
         reg.status = data.status
@@ -201,15 +201,15 @@ def remove(db: Session, model, item_id: int) -> Response:
 
 # For people who ask us to delete their data (see the privacy page).
 @router.delete("/registrations/{item_id}", status_code=204)
-def delete_registration(item_id: int, db: Session = Depends(get_db)):
+def delete_registration(item_id: int, db: Database):
     return remove(db, Registration, item_id)
 
 
 @router.delete("/waitlist/{item_id}", status_code=204)
-def delete_waitlist(item_id: int, db: Session = Depends(get_db)):
+def delete_waitlist(item_id: int, db: Database):
     return remove(db, WaitlistEntry, item_id)
 
 
 @router.delete("/notify/{item_id}", status_code=204)
-def delete_notify(item_id: int, db: Session = Depends(get_db)):
+def delete_notify(item_id: int, db: Database):
     return remove(db, NotifyRequest, item_id)
