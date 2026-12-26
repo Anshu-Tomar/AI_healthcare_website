@@ -8,7 +8,7 @@ Website for live online AI healthcare workshops. Visitors read about a workshop,
 | Backend (`backend/`) | Python, FastAPI, REST API | Step 1: ready |
 | Website (`frontend/`): home and workshop pages | Angular 22 with SSR | Step 2: ready |
 | Website: registration form, payment, privacy page | Angular | Step 3: ready |
-| Admin pages | Angular | Step 4: not started (the admin API is ready) |
+| Admin pages (`/admin`) | Angular | Step 4: ready |
 | SEO and deployment | Docker | Step 5: not started |
 
 ## Run with Docker
@@ -28,14 +28,10 @@ docker compose exec api python -m app.cli seed
 ```
 
 ```bash
-docker compose exec api python -m app.cli settings
-```
-
-```bash
 docker compose exec api python -m app.cli create-admin
 ```
 
-`settings` asks for the contact email, the UPI ID and the UPI name. They are saved in the database, not in the code. Until the UPI ID is set, people can register, but they cannot pay.
+Open <http://localhost:4000/admin>, log in, and go to "Settings": fill in your UPI ID, your UPI name and the contact email. They are saved in the database, not in the code. Until the UPI ID is set, people can register, but they cannot pay.
 
 Open <http://localhost:4000> for the website, and <http://localhost:8000/api/docs> to try the API (only when `APP_ENV=development`).
 
@@ -58,7 +54,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
 ```bash
-.venv/bin/python -m app.cli settings
+.venv/bin/python -m app.cli create-admin
 ```
 
 ```bash
@@ -75,7 +71,7 @@ npm ci
 npm start
 ```
 
-Open <http://localhost:4200>.
+Open <http://localhost:4200>, and <http://localhost:4200/admin> for the admin pages.
 
 ## Tests
 
@@ -129,6 +125,24 @@ After the registration, the payment screen (`/payment/...`) shows:
 | The workshop is over, or hidden | "Registration is closed." |
 | The UPI ID is not set | "You cannot pay here yet." |
 
+## Admin pages
+
+Open `/admin` and log in. A change shows on the website at the next page load.
+
+| Page | What you can do there |
+|---|---|
+| Workshops | Add, edit, duplicate and hide workshops. See how many seats are taken, and how many payments you must check. |
+| Edit a workshop | Change everything that visitors read: date, fee, agenda, FAQs... "Preview" shows the page before you save. |
+| People | Check the transaction numbers and "Mark as paid". Open a WhatsApp chat with a ready text. Download the list (CSV). Delete the data of a person who asks for it. See which ad brought the most people. |
+| Notify me | People who want a message when the next workshop opens |
+| Settings | UPI ID, UPI name, contact email, refund rule. A QR code to test the UPI ID. |
+
+**The next workshop:** tap "Duplicate", change the date, set the status to "Open", and save. A copy is a draft first, so only you can see it.
+
+**Ads:** the page "People" shows the link for your ad. Give each ad its own name at the end of the link (`utm_campaign=ad-1`, `utm_campaign=ad-2`). "Which ad worked?" then counts the people of each ad.
+
+**A new password:** run `create-admin` again. This ends all sessions.
+
 ## Rules in the code
 
 - **Workshop text:** comes only from the database. A change shows on the next page load.
@@ -140,7 +154,7 @@ After the registration, the payment screen (`/payment/...`) shows:
 - **Agenda:** every topic is a card with a tube, and the tubes get fuller from the first to the last topic. A time is optional. When there is one, it shows above the topic.
 - **Refund promise:** "If we cannot confirm your seat, we will refund your payment and send a screenshot of the refund to your WhatsApp number." The organiser does this by hand. The text is in `frontend/src/app/payment/payment-page.html`.
 - **Past:** a workshop is past after midnight at the end of its date, in its own timezone.
-- **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. Check `seatsTaken` in admin.
+- **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. The page "People" then says that you have more people than seats.
 - **Payment link:** uses a secret token. The registration code alone opens nothing.
 - **Continue my payment** (`/continue-payment`): opens the payment screen with the WhatsApp number and the registration code together. After 10 tries in one hour with the same number, it stops.
 - **Second try:** when the answer to a registration gets lost on a bad connection, the next try opens the same registration. The browser sends the same secret token again.
@@ -150,5 +164,8 @@ After the registration, the payment screen (`/payment/...`) shows:
 - **UPI ID:** returned only for the payment screen of a registered person who has not paid.
 - **Ad values:** `utm_source`, `utm_medium` and `utm_campaign` stay in the page address, so no cookies are needed.
 - **Seed:** safe to run again. It never overwrites edits.
-- **Admin:** one account. Run `create-admin` again to change the password. This ends all sessions.
+- **Admin login:** one account. The session is in an httpOnly cookie and ends after 12 hours. An open form then asks for the login, and saves what the admin typed. With `APP_ENV=production` the login needs `https://`.
+- **Admin code:** loaded only for `/admin`, so visitors do not download it. The website server never sees the data of people: only the browser builds these pages.
+- **WhatsApp:** the buttons open a chat with a ready text. Nothing is sent automatically. The texts are in `frontend/src/app/admin/chat.ts`.
+- **Web address of a workshop:** made from the name and the date, until the workshop is public. Then only the admin changes it, because the link can be in an ad.
 - **Rate limit:** counters are in memory, so run one API process. Set `TRUSTED_PROXY_HOPS` to the number of servers between the visitor and the API.

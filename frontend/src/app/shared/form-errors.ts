@@ -25,14 +25,15 @@ export function fieldError(form: FormGroup, name: string): string {
   const control: AbstractControl | null = form.get(name);
   if (!control?.errors || !control.touched) return '';
   const [code, value] = Object.entries(control.errors)[0];
-  return code === 'server' ? value : (MESSAGES[name]?.[code] ?? 'Please check this.');
+  // "text": the API or the rule already wrote the message.
+  return code === 'text' ? value : (MESSAGES[name]?.[code] ?? 'Please check this.');
 }
 
 /** Puts the API's field errors on the form, and returns one message for the top of the form. */
 export function applyApiError(form: FormGroup, error: HttpErrorResponse): string {
   const detail = error.error?.detail;
   for (const { field, message } of detail?.errors ?? []) {
-    form.get(field)?.setErrors({ server: message });
+    form.get(field)?.setErrors({ text: message });
   }
   if (typeof detail === 'string') return detail;
   return detail?.message ?? 'We could not send the form. Check your internet and try again.';

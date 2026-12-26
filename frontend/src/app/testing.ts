@@ -53,13 +53,14 @@ export async function open(component: Type<unknown>, inputs: Record<string, unkn
     /** Types into fields and ticks boxes: { fullName: 'Asha', consent: true } */
     async fill(answers: Record<string, string | boolean>) {
       for (const [name, value] of Object.entries(answers)) {
+        const input = field(`[id="${name}"]`);
         if (value === true) {
           field(`[name=${name}]`).click();
-        } else if (field(`[name=${name}]`).type === 'radio') {
-          field(`[name=${name}][value="${value}"]`).click();
+        } else if (input) {
+          input.value = value as string;
+          input.dispatchEvent(new Event('input'));
         } else {
-          field(`#${name}`).value = value as string;
-          field(`#${name}`).dispatchEvent(new Event('input'));
+          field(`[name=${name}][value="${value}"]`).click(); // a radio button
         }
       }
       await fixture.whenStable();
@@ -68,12 +69,19 @@ export async function open(component: Type<unknown>, inputs: Record<string, unkn
       page.querySelector<HTMLElement>(selector)!.click();
       await fixture.whenStable();
     },
+    /** Taps the first button with this text, and also waits for a question that it asks. */
+    async press(text: string) {
+      [...page.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    },
     /** Answers the one request to this address, and returns what the form sent. */
     async answer(url: string, body: object, status = 200) {
-      const request = api.expectOne(url);
-      request.flush(body, { status, statusText: 'Test' });
+      const requests = api.match(url).filter((request) => !request.cancelled);
+      expect(requests.length, url).toBe(1);
+      requests[0].flush(body, { status, statusText: 'Test' });
       await fixture.whenStable();
-      return request.request.body;
+      return requests[0].request.body;
     },
     /** The pages that open next. They do not exist in a unit test, so we only write them down. */
     opened: vi.spyOn(router, 'navigate').mockResolvedValue(true).mock.calls,

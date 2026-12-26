@@ -1,7 +1,9 @@
 import csv
 import io
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from conftest import ADMIN, person
+from conftest import ADMIN, editable, person
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -67,7 +69,7 @@ def test_duplicate_makes_a_draft(admin, client, make):
 
 def test_bad_workshop_data(admin, make):
     w = make()
-    good = {k: v for k, v in w.items() if k not in ("id", "isHidden", "publicState", "seatsTaken")}
+    good = editable(w)
     assert admin.post("/api/admin/workshops", json=good).status_code == 409  # slug is used
     for change in ({"startTime": "25:00"}, {"timezone": "Mars/Base"}, {"slug": "Not OK"}, {"fees": []},
                    {"seatsTotal": 0}, {"fees": [{"label": "A", "amount": 1}, {"label": "a", "amount": 2}]},
@@ -77,14 +79,82 @@ def test_bad_workshop_data(admin, make):
     assert admin.put(f"/api/admin/workshops/{w['id']}", json={**good, "startTime": "18:30"}).status_code == 200
 
 
+def test_errors_point_to_the_field(admin, make):
+    """The admin form shows each text next to its field."""
+    good = editable(w := make())
+
+    def errors(method, url, data):
+        r = admin.request(method, url, json=data)
+        assert r.status_code in (409, 422), r.text
+        return {e["field"]: e["message"] for e in r.json()["detail"]["errors"]}
+
+    url = f"/api/admin/workshops/{w['id']}"
+    two = [{"label": "A", "amount": 1}, {"label": "a", "amount": 2}]
+    assert errors("PUT", url, {**good, "fees": two}) == {
+        "fees": "With two or more fees, each fee needs its own name."}
+    no_fee = {"fees": "Add at least one fee before you publish."}
+    assert errors("PUT", url, {**good, "fees": []}) == no_fee
+    assert errors("PUT", url, {k: v for k, v in good.items() if k != "fees"}) == no_fee
+    assert admin.put(url, json={**good, "fees": [], "status": "draft"}).status_code == 200
+    assert "agenda.0.topic" in errors("PUT", url, {**good, "agenda": [{"topic": " "}]})
+    assert errors("POST", "/api/admin/workshops", good) == {
+        "slug": "Another workshop already has this web address."}
+
+    settings = {"upiId": "", "upiName": "", "contactEmail": "", "refundPolicy": ""}
+    assert errors("PUT", "/api/admin/settings", {**settings, "upiId": "no-bank", "contactEmail": "hello@"}) == {
+        "upiId": "A UPI ID looks like name@bank.",
+        "contactEmail": "Enter a full email address, like name@example.com."}
+    good_settings = {**settings, "upiId": " teacher.ai@okbank ", "contactEmail": " hello@example.com "}
+    assert admin.put("/api/admin/settings", json=good_settings).json() == {
+        **settings, "upiId": "teacher.ai@okbank", "contactEmail": "hello@example.com"}
+
+
+def test_settings_are_on_the_website(admin, client, make):
+    make()
+    token = client.post("/api/workshops/demo/registrations", json=person(1)).json()["paymentToken"]
+    site = {"contactEmail": "hello@example.com", "refundPolicy": "A refund rule."}
+    upi = {"upiId": "teacher@bank", "upiName": "Teacher"}
+    assert admin.put("/api/admin/settings", json={**site, **upi}).json() == {**site, **upi}
+    assert client.get("/api/site").json() == site  # without the UPI ID
+    shown = client.get(f"/api/payments/{token}").json()["upi"]
+    assert (shown["id"], shown["name"]) == ("teacher@bank", "Teacher")
+
+
+def test_list_shows_how_many_people(admin, client, make):
+    w = make(seatsTotal=3)
+    make(slug="empty")
+    people = f"/api/admin/workshops/{w['id']}/registrations"
+    for n in range(4):
+        client.post("/api/workshops/demo/registrations", json=person(n))
+    first, second, third, _ = admin.get(people).json()
+    for n, p in enumerate((first, second)):
+        client.post(f"/api/payments/{p['paymentToken']}/utr", json={"utr": f"12345678901{n}"})
+    for p in (second, third):
+        admin.put(f"/api/admin/registrations/{p['id']}/status", json={"status": "paid"})
+    assert client.post("/api/workshops/demo/waitlist", json=person(5)).status_code == 201
+
+    numbers = ("publicState", "seatsTaken", "toCheck", "notPaid", "waiting")
+    listed = {x["slug"]: [x[n] for n in numbers] for x in admin.get("/api/admin/workshops").json()}
+    assert listed == {"demo": ["full", 3, 1, 1, 1], "empty": ["upcoming", 0, 0, 0, 0]}
+    one = admin.get(f"/api/admin/workshops/{w['id']}").json()
+    assert [one[n] for n in numbers] == listed["demo"]
+
+
 def test_csv(admin, client, make):
     w = make()
-    client.post("/api/workshops/demo/registrations", json=person(1, fullName="=HYPERLINK(1)"))
+    pay = client.post("/api/workshops/demo/registrations",
+                      json=person(1, fullName="=HYPERLINK(1)")).json()["paymentToken"]
+    client.post(f"/api/payments/{pay}/utr", json={"utr": "012345678901"})
     client.post("/api/workshops/demo/registrations", json=person(2, fullName="आशा, Rao"))
     r = admin.get(f"/api/admin/workshops/{w['id']}/registrations.csv")
+    assert 'filename="registrations-demo.csv"' in r.headers["content-disposition"]
     rows = list(csv.DictReader(io.StringIO(r.text.removeprefix("\ufeff"))))
     assert [x["full_name"] for x in rows] == ["'=HYPERLINK(1)", "आशा, Rao"]
     assert rows[0]["phone"] == "9876500001"
+    assert [x["utr"] for x in rows] == ["0123 4567 8901", ""]
+    india = datetime.now(ZoneInfo("Asia/Kolkata"))
+    created = datetime.strptime(rows[0]["created_at"], "%Y-%m-%d %H:%M")
+    assert abs(created - india.replace(tzinfo=None)) < timedelta(minutes=2)
 
 
 def test_delete_person(admin, client, make):

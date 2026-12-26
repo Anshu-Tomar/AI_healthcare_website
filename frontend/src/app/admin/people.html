@@ -1,0 +1,160 @@
+<section class="wrap page">
+  <a class="back" routerLink="/admin/workshops">All workshops</a>
+  @if (data.value(); as d) {
+    <h1>{{ d.workshop.title }}</h1>
+    <p class="mono">{{ when(d.workshop) }}</p>
+  } @else {
+    <h1>People</h1>
+  }
+  <app-loading [data]="data" />
+
+  @if (data.value(); as d) {
+    <div class="columns">
+      <div class="panel">
+        <app-seats [total]="d.workshop.seatsTotal" [paid]="count('paid')" [toCheck]="toCheck()" />
+        @if (tooMany(); as people) {
+          <p class="many">
+            This is {{ people }} more than your seats. Refund a payment, or give the workshop more
+            seats.
+          </p>
+        }
+      </div>
+
+      <div class="lists">
+        @if (d.people.length + d.waiting.length > 5) {
+          <div class="field">
+            <label for="find">Find a person</label>
+            <input
+              id="find"
+              type="search"
+              placeholder="Name, number, code or UTR"
+              autocomplete="off"
+              (input)="find.set($any($event.target).value)"
+            />
+          </div>
+        }
+
+        @if (find() && !groups().length && !waiting().length) {
+          <p role="status">Nobody found.</p>
+        }
+
+        @for (group of groups(); track group.status) {
+          <section [attr.aria-labelledby]="group.status">
+            <h2 [attr.id]="group.status">{{ group.title }}: {{ count(group.status) }}</h2>
+            @if (group.status === 'payment_submitted') {
+              <p>
+                {{
+                  toCheck()
+                    ? 'Look for the number in your UPI app or bank account. People expect your answer within 24 hours.'
+                    : 'Nothing to check now.'
+                }}
+              </p>
+            }
+            <div class="people rows">
+              @for (p of group.people; track p.id) {
+                <app-person
+                  [person]="p"
+                  [code]="p.code"
+                  [todo]="group.status === 'payment_submitted'"
+                >
+                  <div main>
+                    @if (p.utr; as utr) {
+                      <p>{{ p.status === 'registered' ? 'Not found:' : 'Transaction number:' }}</p>
+                      <p class="utr mono">
+                        <span>{{ utr.slice(0, 4) }}</span><span>{{ utr.slice(4, 8) }}</span
+                        ><span>{{ utr.slice(8) }}</span>
+                      </p>
+                    }
+                    <p>
+                      <b class="mono">{{ amount(p.amount) }}</b> {{ p.feeLabel }}
+                      {{ story(p) }}
+                    </p>
+                    @if (isLate(p)) {
+                      <p class="error">This is older than 24 hours. Please answer now.</p>
+                    }
+                    <p class="now" role="status">{{ news(p) }}</p>
+                    <div class="buttons">
+                      @if (p.status !== 'paid') {
+                        <button
+                          class="button"
+                          [class.second]="p.status === 'registered'"
+                          type="button"
+                          (click)="markPaid(p)"
+                        >
+                          Mark as paid
+                        </button>
+                      }
+                      @if (p.status === 'payment_submitted') {
+                        <button class="button second" type="button" (click)="notFound(p)">
+                          Not found
+                        </button>
+                      }
+                      <a
+                        class="button"
+                        [class.second]="!news(p)"
+                        [href]="chat(p)"
+                        target="_blank"
+                        rel="noreferrer"
+                        >{{ p.status === 'paid' ? 'Confirm on WhatsApp' : 'WhatsApp' }}</a
+                      >
+                      @if (p.status === 'paid') {
+                        <button class="button second" type="button" (click)="undoPaid(p)">
+                          Not paid
+                        </button>
+                      }
+                    </div>
+                  </div>
+                  <button class="remove" type="button" (click)="remove('registrations', p)">
+                    Delete this person
+                  </button>
+                </app-person>
+              }
+            </div>
+          </section>
+        }
+
+        @if (waiting().length) {
+          <section aria-labelledby="waiting-title">
+            <h2 id="waiting-title">Waiting list: {{ d.waiting.length }}</h2>
+            <p>If a seat is free again, write to the first person. They register on the website.</p>
+            <div class="people rows">
+              @for (p of waiting(); track p.id) {
+                <app-person [person]="p" joined="Joined">
+                  <div class="buttons" main>
+                    <a
+                      class="button second"
+                      [href]="chatWaiting(p)"
+                      target="_blank"
+                      rel="noreferrer"
+                      >WhatsApp</a
+                    >
+                  </div>
+                  <button class="remove" type="button" (click)="remove('waitlist', p)">
+                    Delete this person
+                  </button>
+                </app-person>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
+      <div class="more">
+        <div class="buttons">
+          <a class="button quiet" [routerLink]="['/admin/workshops', d.workshop.id]"
+            >Edit the workshop</a
+          >
+          @if (d.people.length) {
+            <a
+              class="button quiet"
+              [href]="'/api/admin/workshops/' + d.workshop.id + '/registrations.csv'"
+              download
+              >Download the list (CSV)</a
+            >
+          }
+        </div>
+        <app-ads [people]="d.people" [slug]="d.workshop.slug" />
+      </div>
+    </div>
+  }
+</section>

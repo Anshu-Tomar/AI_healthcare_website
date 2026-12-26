@@ -1,0 +1,166 @@
+/* The look of all admin pages. Visitors do not download this file. */
+app-admin {
+  display: block;
+}
+
+app-admin > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 2rem;
+  padding-top: 0.75rem;
+}
+
+app-admin > header > a {
+  padding-block: 0.25rem;
+}
+
+app-admin nav {
+  display: flex;
+  flex-basis: 100%;
+  order: 1; /* phones: the menu gets its own line */
+  gap: 1.25rem;
+}
+
+app-admin nav a {
+  padding-block: 0.5rem;
+  border-bottom: 3px solid transparent;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+app-admin nav a:hover,
+app-admin nav .here {
+  border-color: var(--lavender);
+}
+
+app-admin .log-out {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--white);
+  font: 400 1.0625rem / 1.5 var(--sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ":not(app-workshop-details *)": the preview of a workshop must look like the website. */
+app-admin h1:not(app-workshop-details *) {
+  font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+}
+
+app-admin h2:not(app-workshop-details *) {
+  font-size: 1.375rem;
+}
+
+app-admin h3:not(app-workshop-details *) {
+  font-size: 1.1875rem;
+}
+
+/* Purple = normal, red = it cannot come back */
+app-admin .button:not(app-workshop-details *) {
+  min-height: 2.75rem;
+  padding: 0.375rem 1.125rem;
+  background: var(--purple);
+  font-size: 1.0625rem;
+}
+
+app-admin .button:hover:not(app-workshop-details *) {
+  background: #5a35ad;
+}
+
+app-admin .button.second {
+  background: none;
+}
+
+app-admin .button.second:hover {
+  background: #c9b8f447;
+}
+
+app-admin .button.delete {
+  background: var(--red-text);
+}
+
+/* On the dark page: white = the main button, a line = the others */
+app-admin .button.light {
+  background: var(--white);
+  color: var(--ink);
+}
+
+app-admin .button.light:hover {
+  background: var(--lavender);
+}
+
+app-admin .button.quiet {
+  border: 2px solid var(--lavender);
+  background: none;
+}
+
+app-admin .button.quiet:hover {
+  background: #c9b8f433;
+}
+
+app-admin .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* "Open the page", next to buttons */
+app-admin .open {
+  padding: 0.625rem 0.25rem;
+}
+
+app-admin .hint {
+  margin-bottom: 0.375rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+app-admin .field textarea {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--ink);
+  font: 400 1.0625rem / 1.4 var(--sans);
+  resize: vertical;
+  field-sizing: content; /* grows with the text, where the browser can do this */
+}
+
+app-admin .field textarea:focus-visible {
+  outline-offset: 1px;
+}
+
+@media (min-width: 48rem) {
+  app-admin > header {
+    justify-content: flex-start;
+    padding-block: 1.25rem 0.75rem;
+  }
+
+  app-admin nav {
+    flex: 1;
+    order: 0;
+  }
+}
+
+app-admin .back {
+  display: inline-block;
+  padding-block: 0.625rem;
+}
+
+/* The "Save" bar is always at the end of the screen */
+app-admin .page:has(app-save-bar) {
+  padding-bottom: 0;
+}
+
+/* A field that gets the focus must not be under the bar */
+app-admin .page:has(app-save-bar) .card * {
+  scroll-margin-bottom: 7rem;
+}

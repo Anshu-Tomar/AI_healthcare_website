@@ -88,6 +88,12 @@ def upi(admin):
     assert r.status_code == 200, r.text
 
 
+def editable(w, **changes):
+    """What the admin form sends: a workshop without the values that the API adds."""
+    added = ("id", "isHidden", "publicState", "seatsTaken", "toCheck", "notPaid", "waiting")
+    return {**{k: v for k, v in w.items() if k not in added}, **changes}
+
+
 def person(n=0, **changes):
     return {"fullName": f"Secret Person{n}", "email": f"secret{n}@example.com", "phone": f"98765{n:05d}",
             "feeLabel": "Student", "consent": True, **changes}

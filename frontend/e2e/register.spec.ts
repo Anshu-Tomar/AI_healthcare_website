@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { readQr } from './check';
 import { expect, settings, test } from './fixtures';
 
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -11,22 +12,6 @@ async function fill(page: Page, phone: string, fee = 'Student') {
   await page.getByLabel('WhatsApp number').fill(phone);
   if (fee) await page.getByRole('radio', { name: fee }).check();
   await page.getByLabel('I agree to get workshop updates on WhatsApp.').check();
-}
-
-/** Reads a QR code from a picture, with a different program than the one that made it. */
-async function readQr(page: Page, picture: Buffer): Promise<string> {
-  await page.addScriptTag({ path: 'node_modules/jsqr/dist/jsQR.js' });
-  return page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const { width, height } = image;
-    const canvas = document.createElement('canvas').getContext('2d')!;
-    Object.assign(canvas.canvas, { width, height });
-    canvas.drawImage(image, 0, 0);
-    const { jsQR } = window as unknown as { jsQR: typeof import('jsqr').default };
-    return jsQR(canvas.getImageData(0, 0, width, height).data, width, height)?.data ?? 'no QR';
-  }, picture.toString('base64'));
 }
 
 test('from the ad to a confirmed seat', async ({ page, context, admin }) => {

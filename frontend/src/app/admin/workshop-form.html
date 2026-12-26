@@ -1,0 +1,340 @@
+@if (preview(); as w) {
+  <div class="preview">
+    <div>
+      <h1>Preview</h1>
+      <p>This is not saved, and the buttons do not work here.</p>
+    </div>
+    <button class="button light" type="button" (click)="closePreview()">Back to the form</button>
+  </div>
+  <div inert><app-workshop-details [workshop]="w" /></div>
+}
+
+@let v = values();
+@let s = sender;
+<form
+  class="wrap page"
+  method="dialog"
+  [hidden]="preview()"
+  [formGroup]="form"
+  (ngSubmit)="save()"
+  novalidate
+>
+  <a class="back" routerLink="/admin/workshops">All workshops</a>
+  <h1>{{ current()?.title ?? 'Add a workshop' }}</h1>
+  @if (!current()) {
+    <p class="lead">
+      Is it like an older workshop? Then go back and tap "Duplicate" there. It is faster.
+    </p>
+  } @else if (current()?.status === 'draft') {
+    <p class="lead">
+      This is a draft. Only you can see it. Set the status to "Open" when it is ready.
+    </p>
+  }
+
+  <app-part
+    title="Status"
+    [now]="status().name + ': ' + status().text"
+    [isWrong]="isWrong('status')"
+    [open]="isNew()"
+  >
+    <fieldset class="field">
+      <legend class="hidden-text">Status</legend>
+      @for (choice of statuses; track choice.value) {
+        <label class="choice">
+          <input
+            type="radio"
+            name="status"
+            formControlName="status"
+            [value]="choice.value"
+            [attr.value]="choice.value"
+          />
+          <span
+            ><b>{{ choice.name }}</b> {{ choice.text }}</span
+          >
+        </label>
+      }
+    </fieldset>
+    <p>The website changes the status by itself when all seats are taken, and after the date.</p>
+  </app-part>
+
+  <app-part
+    title="Date and time"
+    [now]="date()"
+    [isWrong]="isWrong('date', 'startTime', 'durationMinutes', 'timezone')"
+    [open]="isNew() || isCopy()"
+  >
+    <div class="pair">
+      <app-admin-field [sender]="s" name="date" label="Date" type="date" />
+      <app-admin-field [sender]="s" name="startTime" label="Start (optional)" type="time" />
+    </div>
+    @if (isPast()) {
+      <p class="error">This date is over. Nobody can register for it.</p>
+    }
+    <div class="pair">
+      <app-admin-field
+        [sender]="s"
+        name="durationMinutes"
+        label="How many minutes?"
+        inputmode="numeric"
+      />
+      <app-admin-field [sender]="s" name="timezone" label="Time zone" />
+    </div>
+    <p>Without a start time, visitors see "Time will be announced soon".</p>
+  </app-part>
+
+  <app-part
+    title="Fees and seats"
+    [now]="feesAndSeats()"
+    [isWrong]="isWrong('fees', 'seatsTotal')"
+    [open]="isNew()"
+  >
+    <app-rows
+      [list]="form.controls.fees"
+      name="fees"
+      item="Fee"
+      addLabel="Add another fee"
+      [make]="feeRow"
+      [min]="1"
+    >
+      <ng-template let-path>
+        <div class="pair">
+          <app-admin-field
+            [sender]="s"
+            [name]="path + '.amount'"
+            label="Amount in ₹"
+            inputmode="numeric"
+          />
+          <app-admin-field
+            [sender]="s"
+            [name]="path + '.label'"
+            [label]="v.fees && v.fees.length > 1 ? 'Name, like Student' : 'Name (optional)'"
+            [max]="100"
+          />
+        </div>
+        <app-admin-field
+          [sender]="s"
+          [name]="path + '.paymentUrl'"
+          label="Other payment link (optional)"
+          inputmode="url"
+          [max]="500"
+        />
+      </ng-template>
+    </app-rows>
+    <p class="after">People who registered before keep their old fee.</p>
+    <app-admin-field [sender]="s" name="seatsTotal" label="Number of seats" inputmode="numeric" />
+  </app-part>
+
+  <app-part
+    title="First screen"
+    [now]="v.hook ?? ''"
+    [isWrong]="isWrong('hook', 'title', 'summary', 'mode', 'level')"
+    [open]="isNew()"
+  >
+    <app-admin-field
+      [sender]="s"
+      name="hook"
+      label="Big headline"
+      hint="The last words get the yellow colour."
+      [rows]="2"
+    />
+    <app-admin-field [sender]="s" name="title" label="Name of the workshop" [rows]="1" />
+    <app-admin-field
+      [sender]="s"
+      name="summary"
+      label="Short text"
+      hint="One or two sentences."
+      [rows]="3"
+      [max]="2000"
+    />
+    <app-admin-field
+      [sender]="s"
+      name="mode"
+      label="Where is it?"
+      hint="For example: Live on Zoom"
+      [max]="100"
+    />
+    <app-admin-field
+      [sender]="s"
+      name="level"
+      label="Level"
+      hint="For example: No coding needed"
+      [max]="100"
+    />
+  </app-part>
+
+  <app-part
+    title="What you will learn"
+    [now]="count(v.outcomes, 'point')"
+    [isWrong]="isWrong('outcomes')"
+    [open]="isNew()"
+  >
+    <app-rows
+      [list]="form.controls.outcomes"
+      name="outcomes"
+      item="Point"
+      addLabel="Add a point"
+      [make]="textRow"
+    >
+      <ng-template let-path let-number="number">
+        <app-admin-field
+          [sender]="s"
+          [name]="path"
+          [label]="'Point ' + number"
+          [bare]="true"
+          [rows]="1"
+          [max]="300"
+        />
+      </ng-template>
+    </app-rows>
+  </app-part>
+
+  <app-part
+    title="Agenda"
+    [now]="count(v.agenda, 'topic')"
+    [isWrong]="isWrong('agenda')"
+    [open]="isNew()"
+  >
+    <app-rows
+      [list]="form.controls.agenda"
+      name="agenda"
+      item="Topic"
+      addLabel="Add a topic"
+      [make]="agendaRow"
+    >
+      <ng-template let-path let-number="number">
+        <app-admin-field
+          [sender]="s"
+          [name]="path + '.topic'"
+          [label]="'Topic ' + number"
+          [bare]="true"
+          [rows]="1"
+          [max]="300"
+        />
+        @if (withTimes()) {
+          <app-admin-field
+            [sender]="s"
+            [name]="path + '.time'"
+            label="Time (optional)"
+            [max]="50"
+          />
+        }
+      </ng-template>
+    </app-rows>
+    @if (!withTimes() && v.agenda?.length) {
+      <button class="more" type="button" (click)="withTimes.set(true)">
+        Write a time for the topics
+      </button>
+    }
+  </app-part>
+
+  <app-part
+    title="Who it is for"
+    [now]="count(v.audience, 'group')"
+    [isWrong]="isWrong('audience')"
+    [open]="isNew()"
+  >
+    <app-rows
+      [list]="form.controls.audience"
+      name="audience"
+      item="Group"
+      addLabel="Add a group"
+      [make]="textRow"
+    >
+      <ng-template let-path let-number="number">
+        <app-admin-field
+          [sender]="s"
+          [name]="path"
+          [label]="'Group ' + number"
+          [bare]="true"
+          [rows]="1"
+          [max]="300"
+        />
+      </ng-template>
+    </app-rows>
+  </app-part>
+
+  <app-part
+    title="Instructor"
+    [now]="v.instructor?.name ?? ''"
+    [isWrong]="isWrong('instructor')"
+    [open]="isNew()"
+  >
+    <app-admin-field [sender]="s" name="instructor.name" label="Name" [max]="100" />
+    <app-admin-field
+      [sender]="s"
+      name="instructor.bio"
+      label="About the instructor"
+      [rows]="4"
+      [max]="2000"
+    />
+    <app-admin-field
+      [sender]="s"
+      name="instructor.photoUrl"
+      label="Link to a photo (optional)"
+      inputmode="url"
+      [max]="500"
+    />
+  </app-part>
+
+  <app-part
+    title="FAQs"
+    [now]="count(v.faqs, 'question')"
+    [isWrong]="isWrong('faqs')"
+    [open]="isNew()"
+  >
+    <app-rows
+      [list]="form.controls.faqs"
+      name="faqs"
+      item="Question"
+      addLabel="Add a question"
+      [make]="faqRow"
+    >
+      <ng-template let-path let-number="number">
+        <app-admin-field
+          [sender]="s"
+          [name]="path + '.question'"
+          [label]="'Question ' + number"
+          [bare]="true"
+          [rows]="1"
+          [max]="300"
+        />
+        <app-admin-field
+          [sender]="s"
+          [name]="path + '.answer'"
+          label="Answer"
+          [rows]="2"
+          [max]="2000"
+        />
+      </ng-template>
+    </app-rows>
+  </app-part>
+
+  <app-part
+    title="Web address"
+    [now]="'/workshops/' + v.slug"
+    [isWrong]="isWrong('slug')"
+    [open]="isNew()"
+  >
+    <app-admin-field
+      [sender]="s"
+      name="slug"
+      label="The end of the link"
+      [hint]="
+        current()
+          ? 'If you change it, the old link stops working. Then change the link in your ad too.'
+          : 'We make it from the name and the date. You can change it.'
+      "
+      [rows]="1"
+      [max]="100"
+    />
+  </app-part>
+
+  <app-save-bar [sender]="s" [changed]="form.dirty" [saved]="saved()">
+    @if (publicLink(); as path) {
+      <a class="open" [routerLink]="path" target="_blank"
+        >Open the page<span class="hidden-text"> (new tab)</span></a
+      >
+    }
+    <button class="button quiet show-preview" type="button" (click)="openPreview()">Preview</button>
+  </app-save-bar>
+</form>

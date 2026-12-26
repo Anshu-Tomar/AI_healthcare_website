@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
 from pydantic import (AfterValidator, BaseModel, BeforeValidator, ConfigDict, EmailStr, Field,
-                      StringConstraints, WrapValidator, field_validator, model_validator)
+                      StringConstraints, TypeAdapter, ValidationInfo, WrapValidator, field_validator)
 from pydantic.alias_generators import to_camel
 
 
@@ -49,6 +49,7 @@ def https_url(value: str | None) -> str | None:
 
 Phone = Annotated[str, BeforeValidator(clean_phone)]
 Email = Annotated[EmailStr, WrapValidator(clean_email)]
+EMAIL = TypeAdapter(Email)
 RegistrationCode = Annotated[str, BeforeValidator(clean_code)]
 OptionalUrl = Annotated[str | None, Field(max_length=500), AfterValidator(https_url)]
 WorkshopStatus = Literal["draft", "upcoming", "full", "completed"]
@@ -102,7 +103,7 @@ class WorkshopFields(Api):
     audience: list[text(300)] = []
     outcomes: list[text(300)] = []
     agenda: list[AgendaItem] = []
-    fees: list[Fee] = []
+    fees: list[Fee] = Field([], validate_default=True)  # so check_fees also sees a missing list
     seats_total: int = Field(ge=1, le=10_000)
     instructor: Instructor
     faqs: list[Faq] = []
@@ -123,14 +124,15 @@ class WorkshopIn(ApiIn, WorkshopFields):
             raise ValueError("Unknown timezone.")
         return v
 
-    @model_validator(mode="after")
-    def check_fees(self):
-        labels = [f.label.lower() for f in self.fees]
+    @field_validator("fees")
+    @classmethod
+    def check_fees(cls, v: list[Fee], info: ValidationInfo) -> list[Fee]:
+        labels = [f.label.lower() for f in v]
         if len(labels) > 1 and (len(labels) != len(set(labels)) or "" in labels):
-            raise ValueError("Each fee needs a different label.")
-        if self.status != "draft" and not self.fees:
+            raise ValueError("With two or more fees, each fee needs its own name.")
+        if not v and info.data.get("status") != "draft":
             raise ValueError("Add at least one fee before you publish.")
-        return self
+        return v
 
 
 class WorkshopPublic(WorkshopFields):
@@ -229,10 +231,22 @@ class LoginIn(ApiIn):
 
 
 class SettingsIn(ApiIn):
-    upi_id: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^([A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,30})?$")] = ""
+    upi_id: text(100, 0) = ""
     upi_name: text(100, 0) = ""
-    contact_email: EmailStr | Literal[""] = ""
+    contact_email: text(254, 0) = ""
     refund_policy: text(2000, 0) = ""
+
+    @field_validator("upi_id")
+    @classmethod
+    def check_upi_id(cls, v: str) -> str:
+        if v and not re.fullmatch(r"[A-Za-z0-9._-]{2,64}@[A-Za-z0-9.-]{2,30}", v):
+            raise ValueError("A UPI ID looks like name@bank.")
+        return v
+
+    @field_validator("contact_email")
+    @classmethod
+    def check_contact_email(cls, v: str) -> str:
+        return EMAIL.validate_python(v) if v else ""
 
 
 class SettingsOut(Api):
@@ -245,8 +259,11 @@ class SettingsOut(Api):
 class WorkshopAdmin(WorkshopFields):
     id: int
     is_hidden: bool
-    public_state: str
-    seats_taken: int
+    public_state: Literal["upcoming", "full", "completed", "not public"]
+    seats_taken: int  # to_check + paid
+    to_check: int  # the person sent a transaction number
+    not_paid: int
+    waiting: int
 
 
 class HideIn(ApiIn):

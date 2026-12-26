@@ -3,10 +3,10 @@ import datetime as dt
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 
-from .models import Registration, SiteSettings, Workshop
+from .models import Registration, SiteSettings, WaitlistEntry, Workshop
 
 SEAT_STATUSES = ("payment_submitted", "paid")
 
@@ -33,6 +33,18 @@ def seats_taken(db: Session, workshop_id: int | None = None) -> dict[int, int]:
     if workshop_id is not None:
         q = q.where(Registration.workshop_id == workshop_id)
     return {row[0]: row[1] for row in db.execute(q)}
+
+
+def people_counts(db: Session) -> dict[int, dict[str, int]]:
+    """For the admin: how many people each workshop has in each status, and on the waiting list."""
+    counts: dict[int, dict[str, int]] = {}
+    statuses = select(Registration.workshop_id, Registration.status, func.count()).group_by(
+        Registration.workshop_id, Registration.status)
+    waiting = select(WaitlistEntry.workshop_id, literal("waiting"), func.count()).group_by(
+        WaitlistEntry.workshop_id)
+    for workshop_id, name, n in db.execute(statuses.union_all(waiting)):
+        counts.setdefault(workshop_id, {})[name] = n
+    return counts
 
 
 def state_of(db: Session, w: Workshop) -> str | None:

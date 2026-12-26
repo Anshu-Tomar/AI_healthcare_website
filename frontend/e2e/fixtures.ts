@@ -70,7 +70,7 @@ export class Admin {
   /** Registers a person who also sends a transaction number, so they take a seat. */
   async registerAndPay(slug: string, changes: Record<string, unknown> = {}) {
     const path = await this.register(slug, changes);
-    const utr = String(++this.count).padStart(12, '7');
+    const utr = `${Date.now()}${++this.count % 10}`.slice(-12); // never used before
     const url = `/api${path.replace('payment', 'payments')}/utr`;
     const response = await this.api.post(url, { data: { utr } });
     expect(response.status(), await response.text()).toBe(200);

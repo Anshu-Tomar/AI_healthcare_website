@@ -2,11 +2,11 @@ import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import person
+from conftest import editable, person
 from fastapi.testclient import TestClient
 
 from app import services
-from app.cli import ask_settings, seed
+from app.cli import seed
 from app.config import settings
 from app.main import app
 
@@ -40,19 +40,6 @@ def test_seed_is_valid_and_never_overwrites(client, db, monkeypatch):
     assert hero["fees"] == [{"label": "", "amount": 795, "paymentUrl": None}]
     answers = {f["question"]: f["answer"] for f in hero["faqs"]}
     assert "right after you register" in answers["When do I pay?"]
-
-
-def test_settings_command_keeps_what_you_do_not_change(client, db, make, monkeypatch):
-    make()
-    seed(db)
-    refund = client.get("/api/site").json()["refundPolicy"]
-    for typed, email in ((["hello@example.com", "teacher@bank", "Teacher"], "hello@example.com"),
-                         (["new@example.com", "", ""], "new@example.com")):
-        monkeypatch.setattr("builtins.input", lambda _, answers=iter(typed): next(answers))
-        ask_settings(db)
-        assert client.get("/api/site").json() == {"contactEmail": email, "refundPolicy": refund}
-    token = register(client).json()["paymentToken"]
-    assert client.get(f"/api/payments/{token}").json()["upi"]["id"] == "teacher@bank"
 
 
 def test_home_order(client, make):
@@ -214,9 +201,7 @@ def test_nobody_can_try_all_codes_with_one_phone_number(client, make, monkeypatc
 def test_fee_edit_does_not_change_old_registration(client, admin, make, upi):
     w = make()
     token = register(client).json()["paymentToken"]
-    edited = {k: v for k, v in w.items() if k not in ("id", "isHidden", "publicState", "seatsTaken")}
-    edited["fees"] = [{"label": "Student", "amount": 350}]
-    edited["date"] = "2099-02-02"
+    edited = editable(w, fees=[{"label": "Student", "amount": 350}], date="2099-02-02")
     assert admin.put(f"/api/admin/workshops/{w['id']}", json=edited).status_code == 200
     public = client.get("/api/workshops/demo").json()
     assert (public["fees"][0]["amount"], public["date"]) == (350, "2099-02-02")

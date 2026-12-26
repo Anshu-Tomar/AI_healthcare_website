@@ -1,5 +1,7 @@
 import csv
 import io
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
@@ -63,9 +65,18 @@ def find(db: Session, model, item_id: int):
     return row
 
 
-def admin_view(w: Workshop, taken: int) -> s.WorkshopAdmin:
-    data = {n: getattr(w, n) for n in s.WorkshopAdmin.model_fields if n not in ("public_state", "seats_taken")}
-    return s.WorkshopAdmin(**data, public_state=services.public_state(w, taken) or "not public", seats_taken=taken)
+def admin_view(w: Workshop, people: dict[str, int]) -> s.WorkshopAdmin:
+    to_check, paid = people.get("payment_submitted", 0), people.get("paid", 0)
+    calculated = {
+        "public_state": services.public_state(w, to_check + paid) or "not public",
+        "seats_taken": to_check + paid, "to_check": to_check,
+        "not_paid": people.get("registered", 0), "waiting": people.get("waiting", 0)}
+    data = {n: getattr(w, n) for n in s.WorkshopAdmin.model_fields if n not in calculated}
+    return s.WorkshopAdmin(**data, **calculated)
+
+
+def show(db: Session, w: Workshop) -> s.WorkshopAdmin:
+    return admin_view(w, services.people_counts(db).get(w.id, {}))
 
 
 def save(db: Session, w: Workshop) -> s.WorkshopAdmin:
@@ -74,14 +85,16 @@ def save(db: Session, w: Workshop) -> s.WorkshopAdmin:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "Another workshop already uses this slug.")
-    return admin_view(w, services.seats_taken(db, w.id).get(w.id, 0))
+        message = "Another workshop already has this web address."
+        raise HTTPException(409, {"code": "slug_used", "message": message,
+                                  "errors": [{"field": "slug", "message": message}]})
+    return show(db, w)
 
 
 @router.get("/workshops", response_model=list[s.WorkshopAdmin])
 def list_workshops(db: Session = Depends(get_db)):
-    taken = services.seats_taken(db)
-    return [admin_view(w, taken.get(w.id, 0))
+    people = services.people_counts(db)
+    return [admin_view(w, people.get(w.id, {}))
             for w in db.scalars(select(Workshop).order_by(Workshop.date.desc(), Workshop.id.desc()))]
 
 
@@ -92,7 +105,7 @@ def add_workshop(data: s.WorkshopIn, db: Session = Depends(get_db)):
 
 @router.get("/workshops/{workshop_id}", response_model=s.WorkshopAdmin)
 def read_workshop(workshop_id: int, db: Session = Depends(get_db)):
-    return admin_view(find(db, Workshop, workshop_id), services.seats_taken(db, workshop_id).get(workshop_id, 0))
+    return show(db, find(db, Workshop, workshop_id))
 
 
 @router.put("/workshops/{workshop_id}", response_model=s.WorkshopAdmin)
@@ -139,14 +152,23 @@ def list_registrations(workshop_id: int, db: Session = Depends(get_db)):
 def export_csv(workshop_id: int, db: Session = Depends(get_db)):
     columns = ["code", "full_name", "phone", "email", "fee_label", "amount", "status", "utr",
                "utm_source", "utm_medium", "utm_campaign", "created_at", "paid_at"]
+    w = find(db, Workshop, workshop_id)
+
+    def cell(value, column: str) -> str:
+        if isinstance(value, datetime):
+            return f"{value.astimezone(ZoneInfo(w.timezone)):%Y-%m-%d %H:%M}"
+        if column == "utr" and value:
+            return f"{value[:4]} {value[4:8]} {value[8:]}"  # Excel shows long numbers as 4.27E+11
+        return services.csv_safe(value)
+
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(columns)
     for r in registrations_of(db, workshop_id):
-        writer.writerow([services.csv_safe(getattr(r, c)) for c in columns])
+        writer.writerow([cell(getattr(r, c), c) for c in columns])
     # The BOM makes Excel show Hindi and other non-English names correctly.
     return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8", headers={
-        "Content-Disposition": f'attachment; filename="registrations-{workshop_id}.csv"'})
+        "Content-Disposition": f'attachment; filename="registrations-{w.slug}.csv"'})
 
 
 @router.get("/workshops/{workshop_id}/waitlist", response_model=list[s.WaitlistOut])

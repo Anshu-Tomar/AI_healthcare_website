@@ -1,0 +1,94 @@
+form {
+  max-width: 46rem;
+}
+
+/* The space next to the form stays free on computers: the lines would be too long to read. */
+@media (min-width: 48rem) {
+  form {
+    margin-inline: max(var(--gutter), (100% - 72rem) / 2);
+  }
+}
+
+form h1 {
+  margin-bottom: 1rem;
+}
+
+app-part {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  border-color: var(--purple);
+  outline: 2px solid var(--purple);
+  outline-offset: -4px;
+  background: #c9b8f447;
+}
+
+.choice b {
+  display: block;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  column-gap: 1rem;
+  align-items: start;
+}
+
+.pair + .error {
+  margin: -0.5rem 0 1rem;
+}
+
+.after {
+  margin-block: 1rem;
+}
+
+.more {
+  min-height: 2.75rem;
+  margin-left: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 1rem / 1.5 var(--sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.preview {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem max(var(--gutter), (100% - 72rem) / 2);
+  background: var(--purple);
+}
+
+.preview h1 {
+  font-size: 1.375rem;
+}
