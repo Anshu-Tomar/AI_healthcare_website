@@ -37,7 +37,7 @@ export class Admin {
       level: 'No coding needed',
       audience: ['Nurses and lab staff'],
       outcomes: ['How doctors use AI'],
-      agenda: [{ time: '0-20 min', topic: 'AI in simple words' }],
+      agenda: [{ topic: 'AI in simple words' }, { topic: 'Your questions' }],
       fees: [
         { label: 'Student', amount: 299 },
         { label: 'Professional', amount: 499 },

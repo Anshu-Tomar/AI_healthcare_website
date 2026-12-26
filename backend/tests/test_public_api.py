@@ -36,7 +36,7 @@ def test_seed_is_valid_and_never_overwrites(client, db, monkeypatch):
     hero = client.get("/api/home").json()["hero"]
     assert hero["slug"] == "ai-disease-risk-jan-2027"
     assert (hero["startTime"], hero["mode"], hero["seatsTotal"]) == ("17:00", "Live on Zoom", 20)
-    assert len(hero["agenda"]) == 7
+    assert [item["time"] for item in hero["agenda"]] == [""] * 7  # a time is not needed
     assert hero["fees"] == [{"label": "", "amount": 795, "paymentUrl": None}]
     answers = {f["question"]: f["answer"] for f in hero["faqs"]}
     assert "right after you register" in answers["When do I pay?"]

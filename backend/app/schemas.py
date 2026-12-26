@@ -66,7 +66,7 @@ class ApiIn(Api):
 # ---------- Workshops ----------
 
 class AgendaItem(Api):
-    time: text(50)
+    time: text(50, 0) = ""  # not needed
     topic: text(300)
 
 

@@ -124,7 +124,7 @@ test('an edit in admin changes the website at once', async ({ page, admin }) => 
   const facts = page.getByRole('region', { name: 'Workshop details' });
   await expect(facts.getByText('Everyone ₹1,250')).toBeVisible();
   await expect(page.getByText('Your fee ₹1,250')).toBeVisible();
-  await expect(page.getByText('A new plan')).toBeVisible();
+  await expect(page.getByText('0-120 min A new plan')).toBeVisible();
   await expect(page.getByText(/AI in simple words|₹299/)).toHaveCount(0);
 });
 

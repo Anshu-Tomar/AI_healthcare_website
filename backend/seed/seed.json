@@ -31,13 +31,13 @@
         "Project 1: predict diabetes risk, and see why the model gives that answer"
       ],
       "agenda": [
-        {"time": "0-20 min", "topic": "AI, machine learning and deep learning in simple words"},
-        {"time": "20-35 min", "topic": "How doctors use AI in real life"},
-        {"time": "35-55 min", "topic": "Prompt engineering and useful AI tools"},
-        {"time": "55-65 min", "topic": "Google Colab: open and run a notebook"},
-        {"time": "65-100 min", "topic": "Project 1: predict diabetes risk with machine learning"},
-        {"time": "100-110 min", "topic": "AI mistakes and patient privacy"},
-        {"time": "110-120 min", "topic": "Your questions"}
+        {"topic": "AI, machine learning and deep learning in simple words"},
+        {"topic": "How doctors use AI in real life"},
+        {"topic": "Prompt engineering and useful AI tools"},
+        {"topic": "Google Colab: open and run a notebook"},
+        {"topic": "Project 1: predict diabetes risk with machine learning"},
+        {"topic": "AI mistakes and patient privacy"},
+        {"topic": "Your questions"}
       ],
       "fees": [
         {"amount": 795}

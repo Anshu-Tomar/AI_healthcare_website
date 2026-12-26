@@ -71,7 +71,7 @@ def test_bad_workshop_data(admin, make):
     assert admin.post("/api/admin/workshops", json=good).status_code == 409  # slug is used
     for change in ({"startTime": "25:00"}, {"timezone": "Mars/Base"}, {"slug": "Not OK"}, {"fees": []},
                    {"seatsTotal": 0}, {"fees": [{"label": "A", "amount": 1}, {"label": "a", "amount": 2}]},
-                   {"fees": [{"label": "A", "amount": 1}, {"amount": 2}]},
+                   {"fees": [{"label": "A", "amount": 1}, {"amount": 2}]}, {"agenda": [{"time": "0-20 min"}]},
                    {"instructor": {"name": "A", "bio": "B", "photoUrl": "javascript:alert(1)"}}):
         assert admin.put(f"/api/admin/workshops/{w['id']}", json={**good, **change}).status_code == 422, change
     assert admin.put(f"/api/admin/workshops/{w['id']}", json={**good, "startTime": "18:30"}).status_code == 200

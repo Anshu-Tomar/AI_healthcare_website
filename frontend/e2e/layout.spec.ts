@@ -201,6 +201,59 @@ test('the badge never covers the logo, the title or the button', async ({ page, 
   }
 });
 
+test('the agenda: rows of about the same length, and no broken words', async ({ page, admin }) => {
+  const topics = ['Communication', 'AI', 'Understanding risk', 'Notebooks', 'A project', 'Privacy'];
+  const agenda = (last: string) => [...topics, last].map((topic) => ({ topic }));
+  const phone = [1, 1, 1, 1, 1, 1, 1];
+  for (const [last, tablet, computer] of [
+    ['Your questions', [4, 3], [7]],
+    ['Read an electrocardiogram', [3, 3, 1], [4, 3]],
+  ] as const) {
+    const w = await admin.add({ agenda: agenda(last) });
+    await open(page, `/workshops/${w.slug}`);
+    for (const [width, expected] of [
+      [320, phone],
+      [767, phone],
+      [768, tablet],
+      [1247, tablet],
+      [1248, computer],
+      [1920, computer],
+    ] as const) {
+      await page.setViewportSize({ width, height: 640 });
+      const { rows, broken } = await page.locator('app-agenda li').evaluateAll((cards) => {
+        const tops = cards.map((card) => card.getBoundingClientRect().top);
+        const words = cards.flatMap((card) => {
+          const text = card.querySelector('p')!.lastChild as Text;
+          return [...text.data.matchAll(/\S+/g)].map((word) => {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            return { word: word[0], lines: range.getClientRects().length };
+          });
+        });
+        return {
+          rows: [...new Set(tops)].map((top) => tops.filter((t) => t === top).length),
+          broken: words.filter(({ lines }) => lines > 1).map(({ word }) => word),
+        };
+      });
+      expect(rows, `"${last}" at ${width}px`).toEqual(expected);
+      expect(broken, `"${last}" at ${width}px`).toEqual([]);
+    }
+  }
+});
+
+test('the tubes of the agenda fill up while people scroll', async ({ page, admin }) => {
+  await admin.add();
+  await page.goto('/');
+  const blood = page.locator('app-agenda .blood');
+  const empty = 'matrix(1, 0, 0, 1, 0, 100)';
+  await expect(blood.first()).toHaveCSS('transform', empty);
+  await expect(blood.last()).toHaveCSS('transform', empty);
+  await page.locator('app-agenda').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await expect(blood.first()).toHaveCSS('transform', 'none');
+  await expect(blood.last()).toHaveCSS('transform', 'none');
+});
+
 test('design rules: dark page, fonts, no gradients, one highlight', async ({ page, admin }) => {
   await admin.add();
   await open(page, '/');

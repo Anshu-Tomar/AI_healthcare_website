@@ -42,18 +42,11 @@
     @if (w.agenda.length) {
       <section aria-labelledby="agenda-title">
         <h2 id="agenda-title">Agenda</h2>
-        <ol class="scale">
-          @for (item of w.agenda; track $index) {
-            <li>
-              <span class="mono">{{ item.time }}</span>
-              {{ item.topic }}
-            </li>
-          }
-        </ol>
+        <app-agenda [items]="w.agenda" />
       </section>
     }
     @if (w.audience.length) {
-      <section aria-labelledby="audience-title">
+      <section class="split" aria-labelledby="audience-title">
         <h2 id="audience-title">Who it is for</h2>
         <ul class="audience rows">
           @for (group of w.audience; track $index) {
