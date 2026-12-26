@@ -68,18 +68,32 @@ async function check(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([]);
 
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll('a, button, summary, input, label:has(input)')]
+  const { small, overlap } = await page.evaluate(() => {
+    const targets = [...document.querySelectorAll('a, button, summary, input, label:has(input)')]
       // A label with a box inside is one tap target: measure the label.
       .filter((e) => !e.closest('.skip, [aria-hidden]') && !e.matches('label input'))
+      .filter((e) => e.checkVisibility()) // not inside a closed question
       .map((e) => {
         // Cards are one big link: measure the card.
         const box = (e.closest('li.panel') ?? e).getBoundingClientRect();
-        return { text: e.textContent?.trim() || e.id, w: box.width, h: box.height };
-      })
-      .filter((box) => box.w > 0 && (box.w < 44 || box.h < 44)),
-  );
+        return { text: e.textContent?.trim() || e.id, fixed: !!e.closest('.bar'), box };
+      });
+    return {
+      small: targets.filter(({ box }) => box.width < 44 || box.height < 44).map((t) => t.text),
+      overlap: targets.flatMap((a, i) =>
+        targets
+          .slice(i + 1)
+          .filter((b) => {
+            const width = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+            const height = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+            return !a.fixed && !b.fixed && width > 1 && height > 1;
+          })
+          .map((b) => `${a.text} + ${b.text}`),
+      ),
+    };
+  });
   expect(small, 'tap targets smaller than 44px').toEqual([]);
+  expect(overlap, 'tap targets on top of each other').toEqual([]);
 
   for (const width of [320, 360, 375, 414, 600, 767, 768, 1024, 1280, 1920]) {
     await page.setViewportSize({ width, height: 640 });
@@ -93,11 +107,15 @@ for (const [name, prepare] of Object.entries(states)) {
   test(`${name}: fits all screens, is easy to tap and easy to read`, async ({ page, admin }) => {
     await open(page, await prepare(admin));
     await check(page);
+    const questions = page.locator('details');
+    if ((await questions.count()) === 0) return;
+    await questions.evaluateAll((all) => all.forEach((e) => e.setAttribute('open', '')));
+    await check(page);
   });
 }
 
 test('the form with errors, and with a chosen fee', async ({ page, admin }) => {
-  await admin.add();
+  await admin.register((await admin.add()).slug, { phone: '9876543210' });
   await open(page, '/');
   const button = page.getByRole('button', { name: 'Register now' });
   await button.tap();
@@ -105,6 +123,13 @@ test('the form with errors, and with a chosen fee', async ({ page, admin }) => {
   await check(page);
   await page.getByRole('radio', { name: 'Professional' }).check();
   await expect(page.getByText('Your fee ₹499')).toBeVisible();
+  await check(page);
+  await page.getByLabel('Full name').fill('Asha Rao');
+  await page.getByLabel('Email').fill('asha@example.com');
+  await page.getByLabel('WhatsApp number').fill('9876543210');
+  await page.getByRole('checkbox').check();
+  await button.tap();
+  await expect(page.getByText('already registered')).toBeVisible();
   await check(page);
 });
 
