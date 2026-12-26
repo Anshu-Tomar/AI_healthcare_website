@@ -1,11 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, RESPONSE_INIT, inject, signal } from '@angular/core';
+import { isPlatformServer } from '@angular/common';
+import { Injectable, PLATFORM_ID, RESPONSE_INIT, inject, signal } from '@angular/core';
 import { ResolveFn } from '@angular/router';
 import { Observable, catchError, map, of, tap } from 'rxjs';
-import { HomeData, Site, Workshop } from './models';
+import { HomeData, Payment, Site, Workshop } from './models';
 
 export type Problem = 'missing' | 'offline';
 
+/** Both are null while the page is still loading. */
 export interface Loaded<T> {
   data: T | null;
   problem: Problem | null;
@@ -32,6 +34,12 @@ export const loadHome: ResolveFn<Loaded<HomeData>> = () => load('/api/home');
 
 export const loadWorkshop: ResolveFn<Loaded<Workshop>> = (route) =>
   load(`/api/workshops/${encodeURIComponent(route.paramMap.get('slug') ?? '')}`);
+
+/** Not on our server: all visitors would share one address there, and one rate limit. */
+export const loadPayment: ResolveFn<Loaded<Payment>> = (route) =>
+  isPlatformServer(inject(PLATFORM_ID))
+    ? { data: null, problem: null }
+    : load(`/api/payments/${encodeURIComponent(route.paramMap.get('token') ?? '')}`);
 
 /** Contact email and refund rule. The admin edits them, and every page uses them. */
 @Injectable({ providedIn: 'root' })

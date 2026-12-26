@@ -61,11 +61,13 @@
   --red-text: #cf1434; /* error text on white */
   --yellow: #ffe04a;
   --dash: #c9b8f459;
+  --accent: var(--lavender); /* small signs; purple on white */
   --sans: 'Bricolage Grotesque', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --gutter: 1rem;
   --section: 3.5rem;
   --radius: 1rem;
+  --bar: 4.5rem; /* the fixed button on phones */
 }
 
 @media (min-width: 48rem) {
@@ -133,6 +135,11 @@ a {
   color: inherit;
 }
 
+/* Links in a sentence: more space to tap, but the lines do not move */
+p a:not(.button) {
+  padding-block: 0.75rem;
+}
+
 img,
 svg {
   display: block;
@@ -158,6 +165,24 @@ svg {
   padding-block: var(--section);
 }
 
+/* Small pages: payment, privacy, messages */
+.page {
+  padding-block: 1rem var(--section);
+}
+
+.page h1 {
+  font-size: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
+}
+
+.page .lead {
+  margin-block: 0.75rem 1.25rem;
+}
+
+/* The footer keeps free space for the fixed button. These pages have no fixed button. */
+body:not(:has(app-register-bar)) {
+  --bar: 0rem;
+}
+
 /* Dates, fees and labels */
 .mono {
   font-family: var(--mono);
@@ -165,7 +190,7 @@ svg {
   letter-spacing: -0.01em;
 }
 
-/* Yellow highlighter. At most two yellow places on one screen: this and the dot in the tube. */
+/* Yellow highlighter. At most two yellow places on one screen: this and the dot in the logo. */
 mark {
   color: var(--ink);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' preserveAspectRatio='none' viewBox='0 0 1 1'%3E%3Cpath fill='%23FFE04A' d='M0 0h1v1H0z'/%3E%3C/svg%3E")
@@ -187,6 +212,7 @@ mark {
 /* White card: where people register. The brightest place on the page. */
 .card {
   --dash: #1e103352;
+  --accent: var(--purple);
   color-scheme: light;
   padding: 1.5rem 1.25rem;
   border-radius: 1.5rem;
@@ -222,6 +248,39 @@ mark {
   transform: scaleY(-1);
 }
 
+/* A question that opens */
+summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding-block: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::after {
+  content: '';
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  background: var(--accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath stroke='%23000' stroke-width='4' d='M0 9h18M9 0v18'/%3E%3C/svg%3E")
+    no-repeat;
+}
+
+details[open] summary::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath stroke='%23000' stroke-width='4' d='M0 9h18'/%3E%3C/svg%3E");
+}
+
 /* Rows with dashed lines between them */
 .rows > * + * {
   border-top: 2px dashed var(--dash);
@@ -248,6 +307,17 @@ mark {
   background: var(--red-text);
 }
 
+/* A less important button, only on white */
+.button.second {
+  border: 2px solid var(--ink);
+  background: none;
+  color: var(--ink);
+}
+
+.button.second:hover {
+  background: #c9b8f447;
+}
+
 .button:active {
   transform: scale(0.97);
 }
@@ -263,16 +333,17 @@ mark {
 
 /* Forms */
 .field {
-  margin-bottom: 1rem;
+  display: block;
+  margin: 0 0 1rem;
 }
 
-.field label {
+.field > label {
   display: block;
   margin-bottom: 0.25rem;
   font-weight: 800;
 }
 
-.field input:not([type='checkbox']) {
+.field input:not([type='checkbox'], [type='radio']) {
   width: 100%;
   min-height: 3rem;
   padding: 0.5rem 0.75rem;
@@ -291,13 +362,6 @@ mark {
   border-color: var(--red-text);
 }
 
-.phone {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 0.625rem;
-}
-
 .field .check {
   display: flex;
   align-items: center;
@@ -307,7 +371,8 @@ mark {
   line-height: 1.35;
 }
 
-.check input {
+[type='checkbox'],
+[type='radio'] {
   flex: none;
   width: 1.625rem;
   height: 1.625rem;
@@ -316,6 +381,7 @@ mark {
 }
 
 .error {
+  margin-top: 0.375rem;
   color: var(--red-text);
   font-size: 1rem;
   line-height: 1.35;

@@ -1,0 +1,115 @@
+h2 {
+  margin-bottom: 1.25rem;
+}
+
+.lead {
+  margin-bottom: 1.25rem;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 800;
+}
+
+.fees {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.fee {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.fee:has(:checked) {
+  border-color: var(--purple);
+  outline: 2px solid var(--purple);
+  outline-offset: -4px;
+  background: #c9b8f447;
+}
+
+.fee .mono {
+  flex: none;
+  margin-left: auto;
+  font-size: 1.25rem;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-top: 2px dashed var(--dash);
+}
+
+.total .mono {
+  font-size: 1.75rem;
+  line-height: 1.3;
+}
+
+.next {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid var(--ink);
+}
+
+.next li {
+  display: flex;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+}
+
+.next ol + h3 {
+  margin-top: 1.25rem;
+}
+
+.next h3 {
+  margin-bottom: 0.375rem;
+}
+
+.policy {
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+@media (min-width: 48rem) {
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 3rem;
+    padding: 2rem;
+  }
+
+  h2,
+  app-done {
+    grid-column: 1 / -1;
+  }
+
+  form {
+    grid-area: 2 / 1;
+  }
+
+  .lead,
+  .next {
+    grid-area: 2 / 2;
+    margin: 0;
+    padding: 0 0 0 2rem;
+    border-top: 0;
+    border-left: 2px solid var(--ink);
+  }
+}

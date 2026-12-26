@@ -7,7 +7,7 @@ Website for live online AI healthcare workshops. Visitors read about a workshop,
 | Database | PostgreSQL | Step 1: ready |
 | Backend (`backend/`) | Python, FastAPI, REST API | Step 1: ready |
 | Website (`frontend/`): home and workshop pages | Angular 22 with SSR | Step 2: ready |
-| Website: registration form, payment, privacy page | Angular | Step 3: not started |
+| Website: registration form, payment, privacy page | Angular | Step 3: ready |
 | Admin pages | Angular | Step 4: not started (the admin API is ready) |
 | SEO and deployment | Docker | Step 5: not started |
 
@@ -28,8 +28,14 @@ docker compose exec api python -m app.cli seed
 ```
 
 ```bash
+docker compose exec api python -m app.cli settings
+```
+
+```bash
 docker compose exec api python -m app.cli create-admin
 ```
+
+`settings` asks for the contact email, the UPI ID and the UPI name. They are saved in the database, not in the code. Until the UPI ID is set, people can register, but they cannot pay.
 
 Open <http://localhost:4000> for the website, and <http://localhost:8000/api/docs> to try the API (only when `APP_ENV=development`).
 
@@ -49,6 +55,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 ```bash
 .venv/bin/python -m app.cli seed
+```
+
+```bash
+.venv/bin/python -m app.cli settings
 ```
 
 ```bash
@@ -107,15 +117,31 @@ The browser never calls the API directly. The website server passes `/api` on to
 | A list is empty (agenda, FAQs...) | Its section is hidden |
 | The API is down | A friendly page with "Try again" (status 503) |
 
+After the registration, the payment screen (`/payment/...`) shows:
+
+| Situation | Payment screen |
+|---|---|
+| Not paid | Fee, UPI QR code, "Copy UPI ID", "Download QR", and a field for the 12-digit UTR |
+| UTR sent | "We will check your payment and confirm your seat on WhatsApp within 24 hours." The number can be corrected. |
+| The admin marked it as paid | "Your seat is confirmed." |
+| All seats were taken before the person paid | "This workshop is full." and the waiting list |
+| The workshop is over, or hidden | "Registration is closed." |
+| The UPI ID is not set | "You cannot pay here yet." |
+
 ## Rules in the code
 
 - **Workshop text:** comes only from the database. A change shows on the next page load.
-- **Yellow highlighter:** marks the key words at the end of the hook.
+- **Yellow:** at most two places on one screen: the key words at the end of the hook, and the dot in the logo.
 - **Colours:** change them at the top of `frontend/src/styles.css`.
 - **Seat:** taken when the person sends a UTR or the admin marks them as paid. When all seats are taken, the workshop is full.
 - **Past:** a workshop is past after midnight at the end of its date, in its own timezone.
 - **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. Check `seatsTaken` in admin.
 - **Payment link:** uses a secret token. The registration code alone opens nothing.
+- **Continue my payment** (`/continue-payment`): opens the payment screen with the WhatsApp number and the registration code together. After 10 tries in one hour with the same number, it stops.
+- **Second try:** when the answer to a registration gets lost on a bad connection, the next try opens the same registration. The browser sends the same secret token again.
+- **Same number twice:** one WhatsApp number can register once for each workshop.
+- **QR code:** a black and white PNG picture, made in the browser. Many UPI apps accept a saved QR picture only up to ₹2,000. For higher fees, people can scan the code from another screen or use the UPI ID.
+- **Privacy page:** the text is in `frontend/src/app/layout/privacy.ts`. Change it when a form saves something new. When you choose a hosting company, add it to "Who can see it".
 - **UPI ID:** returned only for the payment screen of a registered person who has not paid.
 - **Ad values:** `utm_source`, `utm_medium` and `utm_campaign` stay in the page address, so no cookies are needed.
 - **Seed:** safe to run again. It never overwrites edits.

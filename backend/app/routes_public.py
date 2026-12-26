@@ -9,7 +9,7 @@ from . import schemas as s
 from . import services
 from .db import get_db
 from .models import NotifyRequest, Registration, WaitlistEntry, Workshop, registration_number
-from .ratelimit import limit
+from .ratelimit import hit, limit
 
 router = APIRouter(prefix="/api")
 
@@ -41,13 +41,13 @@ def reject_spam(data: s.ContactIn) -> None:
 
 
 def contact_fields(data: s.ContactIn) -> dict:
-    return data.model_dump(exclude={"consent", "website"})
+    return data.model_dump(exclude={"consent", "website", "payment_token"})
 
 
 def check_fee(w: Workshop, label: str) -> dict:
     fee = next((f for f in w.fees if f["label"] == label), None)
     if not fee:
-        raise fail(422, "unknown_fee", "Please choose one of the options.")
+        raise fail(422, "unknown_fee", "The fees have changed. Please load this page again.")
     return fee
 
 
@@ -91,16 +91,22 @@ def register(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
     if state != "upcoming":
         raise fail(409, "closed", "Registration for this workshop is closed.")
     fee = check_fee(w, data.fee_label)
+    token = data.payment_token or secrets.token_urlsafe(24)
     reg = Registration(
         **contact_fields(data), workshop_id=w.id, amount=fee["amount"], status="registered",
-        code=f"AI-{db.scalar(select(registration_number.next_value()))}",
-        payment_token=secrets.token_urlsafe(24))
+        code=f"AI-{db.scalar(select(registration_number.next_value()))}", payment_token=token)
     db.add(reg)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise fail(409, "duplicate", "This number is already registered for this workshop.")
+        # A bad connection can lose our answer. The next try has the same secret token, so it is
+        # the same person: open the first registration, or they would never see their code.
+        reg = db.scalar(select(Registration).where(
+            Registration.workshop_id == w.id, Registration.phone == data.phone,
+            Registration.payment_token == token))
+        if not reg:
+            raise fail(409, "duplicate", "This number is already registered for this workshop.")
     return s.RegistrationOut(registration_code=reg.code, payment_token=reg.payment_token)
 
 
@@ -109,8 +115,10 @@ def register(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
 def join_waitlist(slug: str, data: s.RegistrationIn, db: Session = Depends(get_db)):
     reject_spam(data)
     w, state = public_workshop(db, slug)
+    if state == "upcoming":
+        raise fail(409, "not_full", "A seat is free again. You can register now.")
     if state != "full":
-        raise fail(409, "not_full", "The waiting list is not open for this workshop.")
+        raise fail(409, "closed", "Registration for this workshop is closed.")
     check_fee(w, data.fee_label)
     has_seat = db.scalar(select(Registration.id).where(
         Registration.workshop_id == w.id, Registration.phone == data.phone,
@@ -154,9 +162,23 @@ def payment_out(db: Session, reg: Registration) -> s.PaymentOut:
     return s.PaymentOut(
         registration_code=reg.code, workshop_slug=w.slug, workshop_title=w.title,
         fee_label=reg.fee_label, amount=reg.amount, status=reg.status, screen=screen,
+        # "registered" with a UTR means: the admin did not find this payment.
+        utr=None if reg.status == "registered" else reg.utr,
         upi=s.UpiOut(id=site.upi_id, name=site.upi_name, link=services.upi_link(
             site.upi_id, site.upi_name, reg.amount, reg.code)) if paying else None,
         payment_url=fee.get("payment_url") if paying else None)
+
+
+@router.post("/payments/find", response_model=s.RegistrationOut, dependencies=[form_limit])
+def continue_payment(data: s.FindPaymentIn, db: Session = Depends(get_db)):
+    """'Continue my payment', for people who closed the payment page."""
+    # The codes are numbers in a row. This stops someone from trying them all with one phone number.
+    hit("find", data.phone, 10, 3600)
+    reg = db.scalar(select(Registration).where(
+        Registration.phone == data.phone, Registration.code == data.registration_code))
+    if not reg:
+        raise fail(404, "not_found", "We could not find this number and code. Please check both.")
+    return s.RegistrationOut(registration_code=reg.code, payment_token=reg.payment_token)
 
 
 @router.get("/payments/{token}", response_model=s.PaymentOut, dependencies=[payment_limit])

@@ -52,6 +52,25 @@ export class Admin {
     return { id: (await response.json()).id as number, ...data };
   }
 
+  /** Registers a person through the public API, and returns the address of the payment screen. */
+  async register(slug: string, changes: Record<string, unknown> = {}) {
+    const data = {
+      fullName: 'Asha Rao',
+      email: 'asha@example.com',
+      phone: '9876543210',
+      feeLabel: 'Student',
+      consent: true,
+      ...changes,
+    };
+    const response = await this.api.post(`/api/workshops/${slug}/registrations`, { data });
+    expect(response.status(), await response.text()).toBe(201);
+    return `/payment/${(await response.json()).paymentToken}`;
+  }
+
+  async registrations(id: number) {
+    return (await this.api.get(`/api/admin/workshops/${id}/registrations`)).json();
+  }
+
   async edit(id: number, data: Record<string, unknown>) {
     const { id: _, ...body } = data;
     const response = await this.api.put(`/api/admin/workshops/${id}`, { data: body });
@@ -59,7 +78,8 @@ export class Admin {
   }
 }
 
-/** Every test starts with no public workshop, and fails if the page writes an error to the console. */
+/** Every test starts with no public workshop, and fails if the page writes an error to the console.
+ *  The names, numbers and UPI ID in these tests are not real. */
 export const test = base.extend<{ admin: Admin; noErrors: void }, { session: Admin }>({
   session: [
     async ({ playwright }, use) => {
@@ -73,6 +93,7 @@ export const test = base.extend<{ admin: Admin; noErrors: void }, { session: Adm
   ],
   admin: async ({ session }, use) => {
     await session.hideAll();
+    expect((await session.api.post('/api/test/new-visitor')).status()).toBe(200);
     await use(session);
   },
   noErrors: [

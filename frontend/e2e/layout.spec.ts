@@ -1,77 +1,129 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { Admin, expect, test } from './fixtures';
 
 const longWord = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
 
-/** Every page state, so each check below runs on all of them. */
-const states = {
-  upcoming: { path: '/', workshops: [{}, { date: '2099-05-01' }, { date: '2020-01-01' }] },
-  full: { path: '/', workshops: [{ status: 'full' }] },
-  'no workshop': { path: '/', workshops: [] },
-  'very long words': {
-    path: '/',
-    workshops: [
-      {
-        hook: `Is ${longWord} real?`,
-        title: longWord,
-        summary: longWord,
-        level: longWord,
-        outcomes: [longWord],
-        audience: [longWord],
-        agenda: [{ time: longWord, topic: longWord }],
-        fees: [{ label: longWord, amount: 100000 }],
-        faqs: [{ question: longWord, answer: longWord }],
-        instructor: { name: longWord, bio: longWord },
-      },
-    ],
+/** Every page state, so each check below runs on all of them. Each one returns its address. */
+const states: Record<string, (admin: Admin) => Promise<string>> = {
+  upcoming: async (admin) => {
+    for (const date of ['2099-01-17', '2099-05-01', '2020-01-01']) await admin.add({ date });
+    return '/';
   },
-  'page not found': { path: '/nothing', workshops: [] },
+  full: async (admin) => {
+    await admin.add({ status: 'full' });
+    return '/';
+  },
+  'no workshop': async () => '/',
+  'very long words': async (admin) => {
+    await admin.add({
+      hook: `Is ${longWord} real?`,
+      title: longWord,
+      summary: longWord,
+      level: longWord,
+      outcomes: [longWord],
+      audience: [longWord],
+      agenda: [{ time: longWord, topic: longWord }],
+      fees: [{ label: longWord, amount: 100000 }],
+      faqs: [{ question: longWord, answer: longWord }],
+      instructor: { name: longWord, bio: longWord },
+    });
+    return '/';
+  },
+  payment: async (admin) => admin.register((await admin.add()).slug),
+  'payment with very long words': async (admin) => {
+    const fees = [{ label: longWord, amount: 100000 }];
+    const w = await admin.add({ title: longWord, fees });
+    return admin.register(w.slug, { feeLabel: longWord });
+  },
+  'transaction number sent': async (admin) => {
+    const path = await admin.register((await admin.add()).slug);
+    await admin.api.post(`/api${path.replace('payment', 'payments')}/utr`, {
+      data: { utr: '555566667777' },
+    });
+    return path;
+  },
+  'payment of a full workshop': async (admin) => {
+    const w = await admin.add();
+    const path = await admin.register(w.slug);
+    await admin.edit(w.id, { ...w, status: 'full' });
+    return path;
+  },
+  'continue my payment': async () => '/continue-payment',
+  privacy: async () => '/privacy',
+  'page not found': async () => '/nothing',
 };
 
 /** Waits until fonts are ready and the dots in the tube have stopped moving. */
 async function open(page: Page, path: string) {
   await page.goto(path);
+  await expect(page.getByText('Loading...')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
 }
 
-for (const [name, { path, workshops }] of Object.entries(states)) {
+/** Easy to read, easy to tap, and no side scroll on any screen. */
+async function check(page: Page) {
+  // Text size and contrast, labels, headings and so on
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([]);
+
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('a, button, summary, input, label:has(input)')]
+      // A label with a box inside is one tap target: measure the label.
+      .filter((e) => !e.closest('.skip, [aria-hidden]') && !e.matches('label input'))
+      .map((e) => {
+        // Cards are one big link: measure the card.
+        const box = (e.closest('li.panel') ?? e).getBoundingClientRect();
+        return { text: e.textContent?.trim() || e.id, w: box.width, h: box.height };
+      })
+      .filter((box) => box.w > 0 && (box.w < 44 || box.h < 44)),
+  );
+  expect(small, 'tap targets smaller than 44px').toEqual([]);
+
+  for (const width of [320, 360, 375, 414, 600, 767, 768, 1024, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 640 });
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scroll, `side scroll at ${width}px`).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 360, height: 640 });
+}
+
+for (const [name, prepare] of Object.entries(states)) {
   test(`${name}: fits all screens, is easy to tap and easy to read`, async ({ page, admin }) => {
-    for (const w of workshops) await admin.add(w);
-    await open(page, path);
-
-    // Text size and contrast, labels, headings and so on
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' ')}`)).toEqual([]);
-
-    const small = await page.evaluate(() =>
-      [...document.querySelectorAll('a, button, summary, input, label.check')]
-        .filter((e) => !e.closest('.skip, [aria-hidden]') && !e.matches('.check input'))
-        .map((e) => {
-          // Cards are one big link: measure the card.
-          const box = (e.closest('li.panel') ?? e).getBoundingClientRect();
-          return { text: e.textContent?.trim() || e.id, w: box.width, h: box.height };
-        })
-        .filter((box) => box.w > 0 && (box.w < 44 || box.h < 44)),
-    );
-    expect(small, 'tap targets smaller than 44px').toEqual([]);
-
-    for (const width of [320, 360, 375, 414, 600, 767, 768, 1024, 1280, 1920]) {
-      await page.setViewportSize({ width, height: 640 });
-      const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(scroll, `side scroll at ${width}px`).toBeLessThanOrEqual(width);
-    }
+    await open(page, await prepare(admin));
+    await check(page);
   });
 }
+
+test('the form with errors, and with a chosen fee', async ({ page, admin }) => {
+  await admin.add();
+  await open(page, '/');
+  const button = page.getByRole('button', { name: 'Register now' });
+  await button.tap();
+  await expect(page.getByText('Choose one.')).toBeVisible();
+  await check(page);
+  await page.getByRole('radio', { name: 'Professional' }).check();
+  await expect(page.getByText('Your fee ₹499')).toBeVisible();
+  await check(page);
+});
+
+test('on a common phone the whole form is on one screen', async ({ page, admin }) => {
+  await admin.add();
+  await page.setViewportSize({ width: 360, height: 720 });
+  await open(page, '/');
+  await page.getByRole('link', { name: 'Register now' }).tap();
+  await expect(page.getByLabel('Full name')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Register now' })).toBeInViewport({ ratio: 1 });
+});
 
 test('on phones the main button is always at the bottom', async ({ page, admin }) => {
   await admin.add();
   await open(page, '/');
   const button = page.getByRole('link', { name: 'Register now' });
   await expect(button).toHaveCount(1);
-  for (const position of [0, 900, 1e6]) {
-    await page.evaluate((y) => window.scrollTo(0, y), position);
+  for (const place of ['h1', '#learn-title', '.policy', '#faqs-title', 'app-footer']) {
+    await page.locator(place).scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport({ ratio: 1 });
   }
   // At the end of the page the bar must not cover the footer text.
@@ -79,7 +131,8 @@ test('on phones the main button is always at the bottom', async ({ page, admin }
   const bar = await page.locator('.bar').boundingBox();
   expect(footer!.y + footer!.height).toBeLessThan(bar!.y);
   await button.tap();
-  await expect(page.getByRole('heading', { name: 'Fees' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Register' })).toBeInViewport();
+  await expect(page.locator('.bar')).toBeHidden(); // the form has its own button
 });
 
 test('on computers the button is in the text, not fixed', async ({ page, admin }) => {
@@ -90,7 +143,7 @@ test('on computers the button is in the text, not fixed', async ({ page, admin }
   const button = page.getByRole('link', { name: 'Register now' });
   await expect(button).toBeInViewport({ ratio: 1 });
   await button.click();
-  await expect(page.getByRole('heading', { name: 'Fees' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Register' })).toBeInViewport();
 });
 
 test('the first phone screen shows what, when, how much and how', async ({ page, admin }) => {

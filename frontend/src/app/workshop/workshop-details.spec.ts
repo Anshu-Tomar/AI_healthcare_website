@@ -1,33 +1,25 @@
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SiteStore } from '../api/load';
 import { Workshop } from '../api/models';
+import { workshop } from '../testing';
 import { WorkshopDetails } from './workshop-details';
 
-const workshop: Workshop = {
-  slug: 'demo',
-  status: 'upcoming',
-  hook: 'Can AI predict risk?',
-  title: 'Demo title',
-  summary: 'Demo summary',
-  date: '2027-01-17',
-  startTime: '',
-  timezone: 'Asia/Kolkata',
-  durationMinutes: 120,
-  mode: 'Live online',
-  level: 'No coding needed',
-  audience: ['Nurses'],
-  outcomes: ['Learn'],
-  agenda: [{ time: '0-20 min', topic: 'Intro' }],
-  fees: [{ label: 'Student', amount: 299 }],
-  seatsTotal: 20,
-  instructor: { name: 'Teacher', bio: 'Bio', photoUrl: null },
-  faqs: [{ question: 'Q?', answer: 'A.' }],
-};
-
 describe('WorkshopDetails', () => {
+  // The test browser does not have this. The browser tests check the bar with a real one.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+
   async function show(changes: Partial<Workshop> = {}) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), provideRouter([])],
+    });
     TestBed.inject(SiteStore).site.set({ contactEmail: '', refundPolicy: 'Refund rule' });
     const fixture = TestBed.createComponent(WorkshopDetails);
     fixture.componentRef.setInput('workshop', { ...workshop, ...changes });
@@ -45,7 +37,7 @@ describe('WorkshopDetails', () => {
       'What you will learn',
       'Agenda',
       'Who it is for',
-      'Fees',
+      'Register',
       'Your instructor',
       'FAQs',
     ]);

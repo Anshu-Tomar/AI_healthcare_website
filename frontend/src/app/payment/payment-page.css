@@ -1,0 +1,117 @@
+.lead + .button {
+  margin-bottom: 1.75rem;
+}
+
+.card {
+  max-width: 40rem;
+  margin-bottom: 1.5rem;
+}
+
+.card ~ p {
+  max-width: 40rem;
+  margin-top: 1rem;
+}
+
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 0.625rem;
+}
+
+.card > dl > div:first-child {
+  padding-top: 0;
+}
+
+dt {
+  flex: none;
+}
+
+dd {
+  text-align: right;
+}
+
+h2 {
+  margin-block: 1.75rem 0.75rem;
+  font-size: 1.625rem;
+}
+
+img {
+  height: auto; /* still square on very small phones */
+  margin: -0.5rem auto 0.25rem;
+}
+
+section p + p {
+  margin-top: 0.5rem;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.buttons .button {
+  padding-inline: 0.5rem;
+}
+
+.note {
+  min-height: 2rem;
+  padding-block: 0.375rem;
+  font-weight: 800;
+}
+
+.after {
+  margin-top: 1rem;
+}
+
+details {
+  border-top: 2px dashed var(--dash);
+}
+
+/* On computers both steps are next to each other: scan with the phone, type here. */
+@media (min-width: 48rem) {
+  .card.pay {
+    max-width: none;
+    padding: 2rem;
+  }
+
+  .pay > dl {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 3rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 2px dashed var(--dash);
+  }
+
+  .pay > dl > div {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .pay > dl dd {
+    text-align: left;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 2rem;
+  }
+
+  .steps h2 {
+    margin-top: 0;
+  }
+
+  .steps section:first-child {
+    padding-right: 2.5rem;
+  }
+
+  .steps section:last-child {
+    padding-left: 2.5rem;
+    border-left: 2px solid var(--ink);
+  }
+}

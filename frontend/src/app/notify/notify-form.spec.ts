@@ -1,51 +1,29 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { open } from '../testing';
 import { NotifyForm } from './notify-form';
 
-describe('NotifyForm', () => {
-  async function open() {
-    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
-    const fixture = TestBed.createComponent(NotifyForm);
-    await fixture.whenStable();
-    const page = fixture.nativeElement as HTMLElement;
-    const type = (selector: string, value: string) => {
-      const input = page.querySelector<HTMLInputElement>(selector)!;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-    };
-    const send = async () => {
-      page.querySelector<HTMLButtonElement>('button')!.click();
-      await fixture.whenStable();
-    };
-    const fill = () => {
-      type('#notify-name', 'Asha Rao');
-      type('#notify-phone', '+91 98765 43210');
-      page.querySelector<HTMLInputElement>('[type=checkbox]')!.click();
-    };
-    return { api: TestBed.inject(HttpTestingController), fixture, page, type, send, fill };
-  }
+const answers = { fullName: 'Asha Rao', phone: '+91 98765 43210', consent: true };
 
+describe('NotifyForm', () => {
   it('does not send wrong answers', async () => {
-    const { api, page, type, send } = await open();
-    type('#notify-name', ' ');
-    type('#notify-phone', '12345');
-    await send();
+    const { api, field, fill, tap, texts } = await open(NotifyForm);
+    await fill({ fullName: ' ', phone: '12345' });
+    await tap('button');
     api.expectNone('/api/notify');
-    const errors = [...page.querySelectorAll('.error')].map((e) => e.textContent);
-    expect(errors).toEqual([
+    expect(texts('.error')).toEqual([
       'Enter your full name.',
       'Enter a 10-digit Indian mobile number.',
       'Please tick this box, so we can message you.',
     ]);
+    expect(document.activeElement).toBe(field('#fullName'));
   });
 
   it('sends a clean number once, even after two taps, and shows the answer', async () => {
-    const { api, fixture, page, send, fill } = await open();
-    fill();
-    await send();
-    await send();
-    const request = api.expectOne('/api/notify');
-    expect(request.request.body).toEqual({
+    const { answer, fill, page, tap, texts } = await open(NotifyForm);
+    await fill(answers);
+    await tap('button');
+    expect(texts('button')).toEqual(['Sending...']);
+    await tap('button');
+    expect(await answer('/api/notify', { message: 'Thank you.' })).toEqual({
       fullName: 'Asha Rao',
       phone: '9876543210',
       consent: true,
@@ -54,23 +32,22 @@ describe('NotifyForm', () => {
       utmMedium: '',
       utmCampaign: '',
     });
-    request.flush({ message: 'Thank you.' });
-    await fixture.whenStable();
-    expect(page.querySelector('[role=status]')?.textContent).toBe('Thank you.');
+    expect(texts('app-done')).toEqual(['Thank you.']);
+    expect(document.activeElement).toBe(page.querySelector('app-done'));
     expect(page.querySelector('form')).toBeNull();
   });
 
   it('shows the errors from the server next to the field', async () => {
-    const { api, fixture, page, send, fill } = await open();
-    fill();
-    await send();
+    const { answer, fill, tap, texts } = await open(NotifyForm);
+    await fill(answers);
+    await tap('button');
     const detail = {
       message: 'Please check the form.',
       errors: [{ field: 'phone', message: 'Wrong number.' }],
     };
-    api.expectOne('/api/notify').flush({ detail }, { status: 422, statusText: 'Invalid' });
-    await fixture.whenStable();
-    expect(page.querySelector('#notify-phone-error')?.textContent).toBe('Wrong number.');
-    expect(page.querySelector('[role=alert]')?.textContent).toBe('Please check the form.');
+    await answer('/api/notify', { detail }, 422);
+    expect(texts('#phone-error')).toEqual(['Wrong number.']);
+    expect(texts('[role=alert]')).toEqual(['Please check the form.']);
+    expect(texts('button')).toEqual(['Notify me']);
   });
 });

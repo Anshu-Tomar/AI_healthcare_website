@@ -1,0 +1,139 @@
+@if (payment(); as p) {
+  <section class="wrap page">
+    <h1 #heading tabindex="-1">{{ title() }}</h1>
+
+    @switch (p.screen) {
+      @case ('pay') {
+        <p class="lead">Now pay {{ amount(p.amount) }} to get your seat.</p>
+      }
+      @case ('submitted') {
+        <p class="lead">
+          We will check your payment and confirm your seat on WhatsApp within 24 hours.
+        </p>
+      }
+      @case ('paid') {
+        <p class="lead">We checked your payment. See you in the class!</p>
+      }
+      @case ('waiting_list') {
+        <p class="lead">All seats were taken before you paid. Please do not pay now.</p>
+        <a class="button" [routerLink]="['/workshops', p.workshopSlug]" fragment="register"
+          >Join the waiting list</a
+        >
+      }
+      @case ('closed') {
+        <p class="lead">Please do not pay for this workshop now.</p>
+        <a class="button" routerLink="/">See the next workshop</a>
+      }
+      @case ('not_ready') {
+        <p class="lead">You cannot pay here yet. Please come back later.</p>
+      }
+    }
+
+    <div class="card" [class.pay]="p.upi">
+      <dl class="rows">
+        <div>
+          <dt>Registration code</dt>
+          <dd class="mono">{{ p.registrationCode }}</dd>
+        </div>
+        <div>
+          <dt>Workshop</dt>
+          <dd>{{ p.workshopTitle }}</dd>
+        </div>
+        <div>
+          <dt>Fee</dt>
+          <dd>
+            {{ p.feeLabel }} <span class="mono">{{ amount(p.amount) }}</span>
+          </dd>
+        </div>
+        @if (p.utr; as utr) {
+          <div>
+            <dt>Transaction number</dt>
+            <dd class="mono">{{ utr }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (p.upi; as upi) {
+        <div class="steps">
+          <section aria-labelledby="pay-title">
+            <h2 id="pay-title">1. Pay by UPI</h2>
+            @if (qr(); as picture) {
+              <img
+                [src]="picture"
+                [alt]="'UPI QR code to pay ' + amount(p.amount) + ' to ' + upi.name"
+                width="264"
+                height="264"
+              />
+              <p>Scan this QR code with any UPI app.</p>
+              <p>
+                Is your UPI app on this phone? Download the QR code, tap "Scan" in the app and
+                choose the picture. Or copy the UPI ID.
+              </p>
+            }
+            <div class="buttons">
+              <button class="button second" type="button" (click)="copyUpiId(upi.id)">
+                Copy UPI ID
+              </button>
+              @if (qr(); as picture) {
+                <a
+                  class="button second"
+                  [href]="picture"
+                  [download]="p.registrationCode + '-upi-qr.png'"
+                  (click)="note.set('No picture? Press and hold the QR code to save it.')"
+                  >Download QR</a
+                >
+              }
+            </div>
+            <p class="note" role="status">{{ note() }}</p>
+            <dl class="rows">
+              <div>
+                <dt>UPI ID</dt>
+                <dd class="mono">{{ upi.id }}</dd>
+              </div>
+              <div>
+                <dt>Name</dt>
+                <dd>{{ upi.name }}</dd>
+              </div>
+            </dl>
+            <p>
+              If you copy the UPI ID, pay exactly {{ amount(p.amount) }} and write
+              {{ p.registrationCode }} in the note.
+            </p>
+            @if (p.paymentUrl; as url) {
+              <p><a [href]="url" target="_blank" rel="noreferrer">Or pay with this link</a></p>
+            }
+          </section>
+          <section aria-labelledby="utr-title">
+            <h2 id="utr-title">2. Send the transaction number</h2>
+            <app-utr-form [token]="token()" (sent)="payment.set($event)" />
+            <p class="after">
+              We will check your payment and confirm your seat on WhatsApp within 24 hours.
+            </p>
+          </section>
+        </div>
+      } @else if (p.screen !== 'paid' && p.screen !== 'not_ready') {
+        <details #question>
+          <summary>
+            {{ p.screen === 'submitted' ? 'Did you type a wrong number?' : 'Did you already pay?' }}
+          </summary>
+          <app-utr-form [token]="token()" (sent)="payment.set($event); question.open = false" />
+        </details>
+      }
+    </div>
+
+    @if (p.screen !== 'waiting_list' && p.screen !== 'closed') {
+      <p>{{ site().refundPolicy || 'If we cancel the class, you will get a full refund.' }}</p>
+      <p>
+        Keep your code {{ p.registrationCode }}. To open this page again, use
+        <a routerLink="/continue-payment">Continue my payment</a>.
+      </p>
+    }
+  </section>
+} @else if (result().problem; as problem) {
+  <app-problem [kind]="problem" />
+} @else {
+  <section class="wrap page">
+    <h1>Your payment</h1>
+    <p class="lead">Loading...</p>
+  </section>
+}

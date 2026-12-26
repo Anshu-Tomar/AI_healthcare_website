@@ -1,10 +1,13 @@
+import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import person
 from fastapi.testclient import TestClient
 
-from app.cli import seed
+from app import services
+from app.cli import ask_settings, seed
+from app.config import settings
 from app.main import app
 
 
@@ -25,7 +28,9 @@ def test_no_workshop(client):
     assert client.get("/api/home").json() == {"hero": None, "upcoming": [], "past": []}
 
 
-def test_seed_is_valid_and_never_overwrites(client, db):
+def test_seed_is_valid_and_never_overwrites(client, db, monkeypatch):
+    # A fixed day, because the workshop in the seed data is over after 17 January 2027.
+    monkeypatch.setattr(services, "now", lambda: dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc))
     assert seed(db) == 1
     assert seed(db) == 0
     hero = client.get("/api/home").json()["hero"]
@@ -34,6 +39,19 @@ def test_seed_is_valid_and_never_overwrites(client, db):
     assert len(hero["agenda"]) == 7
     assert [f["amount"] for f in hero["fees"]] == [299, 499]
     assert "right after you register" in hero["faqs"][1]["answer"]
+
+
+def test_settings_command_keeps_what_you_do_not_change(client, db, make, monkeypatch):
+    make()
+    seed(db)
+    refund = client.get("/api/site").json()["refundPolicy"]
+    for typed, email in ((["hello@example.com", "teacher@bank", "Teacher"], "hello@example.com"),
+                         (["new@example.com", "", ""], "new@example.com")):
+        monkeypatch.setattr("builtins.input", lambda _, answers=iter(typed): next(answers))
+        ask_settings(db)
+        assert client.get("/api/site").json() == {"contactEmail": email, "refundPolicy": refund}
+    token = register(client).json()["paymentToken"]
+    assert client.get(f"/api/payments/{token}").json()["upi"]["id"] == "teacher@bank"
 
 
 def test_home_order(client, make):
@@ -106,15 +124,16 @@ def test_register_and_pay(client, admin, make, upi):
     assert r.json()["registrationCode"] == "AI-1001"
     url = f"/api/payments/{r.json()['paymentToken']}"
     p = client.get(url).json()
-    assert (p["screen"], p["amount"], p["status"]) == ("pay", 499, "registered")
+    assert (p["screen"], p["amount"], p["status"], p["utr"]) == ("pay", 499, "registered", None)
     assert p["upi"]["link"] == (
         "upi://pay?pa=teacher.ai%40okbank&pn=AI%20%26%20Health%20Class&am=499&cu=INR&tn=AI-1001")
 
     assert client.post(url + "/utr", json={"utr": "123"}).status_code == 422
     p = client.post(url + "/utr", json={"utr": "123456789012"}).json()
-    assert (p["screen"], p["status"], p["upi"]) == ("submitted", "payment_submitted", None)
+    assert (p["screen"], p["status"], p["utr"], p["upi"]) == (
+        "submitted", "payment_submitted", "123456789012", None)
     # A typing mistake can be corrected before the admin checks it
-    assert client.post(url + "/utr", json={"utr": "123456789013"}).status_code == 200
+    assert client.post(url + "/utr", json={"utr": "123456789013"}).json()["utr"] == "123456789013"
 
     row = admin.get(f"/api/admin/workshops/{w['id']}/registrations").json()[0]
     assert (row["phone"], row["utr"], row["utmSource"], row["utmMedium"], row["utmCampaign"]) == (
@@ -122,6 +141,15 @@ def test_register_and_pay(client, admin, make, upi):
     assert admin.put(f"/api/admin/registrations/{row['id']}/status", json={"status": "paid"}).json()["paidAt"]
     assert client.get(url).json()["screen"] == "paid"
     assert client.post(url + "/utr", json={"utr": "999999999999"}).status_code == 409
+
+
+def test_payment_not_found_by_admin_opens_the_payment_screen_again(client, admin, make, upi):
+    w = make()
+    token = pay(client, 1)
+    row = admin.get(f"/api/admin/workshops/{w['id']}/registrations").json()[0]
+    admin.put(f"/api/admin/registrations/{row['id']}/status", json={"status": "registered"})
+    p = client.get(f"/api/payments/{token}").json()
+    assert (p["screen"], p["utr"]) == ("pay", None)
 
 
 def test_same_utr_cannot_be_used_twice(client, make, upi):
@@ -145,6 +173,36 @@ def test_payment_waits_for_upi_settings(client, make):
     assert client.get("/api/payments/AI-1001").status_code == 404  # the code alone opens nothing
 
 
+def test_continue_my_payment(client, make):
+    make()
+    first, second = register(client, 1).json(), register(client, 2).json()
+
+    def find(phone, code):
+        return client.post("/api/payments/find", json={"phone": phone, "registrationCode": code})
+
+    r = find("+91 98765 00001", "ai 1001")
+    assert (r.status_code, r.json()) == (200, first)  # only the code and the token, no name or email
+    # The same answer for a wrong code, a wrong number, and the code of another person
+    answers = [find("9876500001", "AI-9999"), find("9876599999", "AI-1001"),
+               find("9876500001", second["registrationCode"])]
+    assert {(a.status_code, a.text) for a in answers} == {(404, answers[0].text)}
+    fields = [e["field"] for e in find("123", "hello").json()["detail"]["errors"]]
+    assert fields == ["phone", "registrationCode"]
+
+
+def test_nobody_can_try_all_codes_with_one_phone_number(client, make, monkeypatch):
+    make()
+    register(client, 1)
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+
+    def find(n, phone="9876500001"):
+        return client.post("/api/payments/find", json={"phone": phone, "registrationCode": f"{2000 + n}"},
+                           headers={"X-Forwarded-For": f"10.0.0.{n}"}).status_code  # always a new address
+
+    assert [find(n) for n in range(11)] == [404] * 10 + [429]
+    assert find(12, "9876500002") == 404  # other people are not blocked
+
+
 def test_fee_edit_does_not_change_old_registration(client, admin, make, upi):
     w = make()
     token = register(client).json()["paymentToken"]
@@ -165,6 +223,19 @@ def test_duplicate_phone(client, make):
     assert register(client, slug="other", phone="9876543210").status_code == 201
 
 
+def test_second_try_after_a_lost_answer_opens_the_same_registration(client, admin, make):
+    w = make()
+    token = "a" * 48
+    first = register(client, 1, paymentToken=token)
+    assert first.json() == {"registrationCode": "AI-1001", "paymentToken": token}
+    again = register(client, 1, paymentToken=token)
+    assert (again.status_code, again.json()) == (201, first.json())
+    assert len(admin.get(f"/api/admin/workshops/{w['id']}/registrations").json()) == 1
+    # Another browser does not know the token, so it gets no code and no payment link.
+    assert register(client, 1, paymentToken="b" * 48).json()["detail"]["code"] == "duplicate"
+    assert register(client, 2, paymentToken="short").status_code == 422
+
+
 def test_duplicate_phone_at_the_same_moment(make):
     make()
     with ThreadPoolExecutor(8) as pool:
@@ -182,6 +253,13 @@ def test_server_validation(client, make, changes, field):
     assert r.status_code == 422
     assert [e["field"] for e in r.json()["detail"]["errors"]] == [field]
     assert "secret" not in r.text.lower()
+
+
+@pytest.mark.parametrize("email", ["", "asha", "asha@", "asha@gmail", "a..b@example.com", "asha rao@example.com"])
+def test_wrong_email_gets_a_simple_message(client, make, email):
+    make()
+    error = register(client, email=email).json()["detail"]["errors"]
+    assert error == [{"field": "email", "message": "Enter a full email address, like name@example.com."}]
 
 
 def test_unknown_fee(client, make):

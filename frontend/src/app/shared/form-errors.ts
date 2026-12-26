@@ -8,6 +8,16 @@ const MESSAGES: Record<string, Record<string, string>> = {
     phone: 'Enter a 10-digit Indian mobile number.',
   },
   consent: { required: 'Please tick this box, so we can message you.' },
+  email: { required: 'Enter your email.', pattern: 'Enter a full email, like name@example.com.' },
+  feeLabel: { required: 'Choose one.' },
+  registrationCode: {
+    required: 'Enter your registration code.',
+    pattern: 'Enter the number after AI-. It looks like 1042.',
+  },
+  utr: {
+    required: 'Enter the 12-digit number.',
+    pattern: 'This number must have 12 digits. Please check it.',
+  },
 };
 
 /** The text under a field. Empty until the person has left the field or tried to send the form. */

@@ -10,19 +10,24 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(w.hook);
     await page.getByRole('link', { name: 'Register now' }).tap();
     await expect(page).toHaveURL(`/workshops/${w.slug}?utm_source=instagram#register`);
-    await expect(page.getByRole('heading', { name: 'Fees' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Register' })).toBeInViewport();
   });
 });
 
-test('refund rule and contact email come from admin, and the UPI ID stays private', async ({
-  request,
-  admin,
-}) => {
+test('the refund rule and the contact email come from admin', async ({ request, admin }) => {
   await admin.add();
-  const html = await (await request.get('/')).text();
-  expect(html).toContain(settings.refundPolicy);
-  expect(html).toContain(`href="mailto:${settings.contactEmail}"`);
-  expect(html).not.toMatch(/secret/i);
+  expect(await (await request.get('/')).text()).toContain(settings.refundPolicy);
+  for (const path of ['/', '/privacy', '/continue-payment'])
+    expect(await (await request.get(path)).text()).toContain(`mailto:${settings.contactEmail}`);
+});
+
+test('pages never contain the UPI ID or the data of a person', async ({ request, admin }) => {
+  const w = await admin.add();
+  const payment = await admin.register(w.slug);
+  for (const path of ['/', `/workshops/${w.slug}`, '/privacy', '/continue-payment', payment])
+    expect(await (await request.get(path)).text(), path).not.toMatch(/secret|asha|98765/i);
+  // Search engines must not show the secret address of a payment screen.
+  expect((await request.get(payment)).headers()['x-robots-tag']).toBe('noindex');
 });
 
 test('the phone does not load the workshop a second time', async ({ page, admin }) => {

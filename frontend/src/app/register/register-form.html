@@ -1,0 +1,66 @@
+<div class="card">
+  <h2 id="register-title">{{ full() ? 'This workshop is full' : 'Register' }}</h2>
+  @if (done(); as message) {
+    <app-done>{{ message }}</app-done>
+  } @else {
+    @if (full()) {
+      <p class="lead">Join the waiting list. We will message you on WhatsApp if a seat opens.</p>
+    }
+    <form method="dialog" [formGroup]="form" (ngSubmit)="send()" novalidate>
+      <app-field [sender]="sender" name="fullName" label="Full name" autocomplete="name" />
+      <app-field [sender]="sender" name="email" label="Email" type="email" autocomplete="email" />
+      <app-field
+        [sender]="sender"
+        name="phone"
+        label="WhatsApp number"
+        type="tel"
+        autocomplete="tel-national"
+        prefix="+91"
+      />
+      <fieldset class="field" aria-describedby="feeLabel-error">
+        <legend>Choose your fee</legend>
+        <div class="fees">
+          @for (item of workshop().fees; track item.label) {
+            <label class="fee">
+              <!-- [attr.value] is for keepTyped: it puts the value on the page too -->
+              <input
+                type="radio"
+                name="feeLabel"
+                formControlName="feeLabel"
+                [value]="item.label"
+                [attr.value]="item.label"
+              />
+              <span>{{ item.label }}</span>&ngsp;<span class="mono">{{ amount(item.amount) }}</span>
+            </label>
+          }
+        </div>
+        <p class="error" id="feeLabel-error">{{ sender.error('feeLabel') }}</p>
+      </fieldset>
+      <app-consent [sender]="sender" />
+      @if (!full() && fee(); as fee) {
+        <p class="total">
+          <span>Your fee</span>&ngsp;<b class="mono">{{ amount(fee.amount) }}</b>
+        </p>
+      }
+      <app-submit [sender]="sender" [label]="label()">
+        @if (duplicate()) {
+          <p class="again"><a routerLink="/continue-payment">Continue my payment</a></p>
+        }
+      </app-submit>
+    </form>
+    @if (!full()) {
+      <div class="next">
+        <h3>What happens next</h3>
+        <ol class="rows">
+          <li><span class="mono">1</span>You pay by UPI on the next screen.</li>
+          <li><span class="mono">2</span>You send us the transaction number.</li>
+          <li><span class="mono">3</span>We confirm your seat on WhatsApp within 24 hours.</li>
+        </ol>
+        @if (site().refundPolicy; as policy) {
+          <h3>Refund</h3>
+          <p class="policy">{{ policy }}</p>
+        }
+      </div>
+    }
+  }
+</div>

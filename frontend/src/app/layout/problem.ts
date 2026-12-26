@@ -7,7 +7,7 @@ import { Problem } from '../api/load';
   selector: 'app-problem',
   imports: [RouterLink],
   template: `
-    <section class="wrap section">
+    <section class="wrap page">
       @if (kind() === 'missing') {
         <h1>We could not find this page</h1>
         <p>The link may be old or typed wrong.</p>
@@ -20,9 +20,6 @@ import { Problem } from '../api/load';
     </section>
   `,
   styles: `
-    h1 {
-      font-size: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
-    }
     p {
       margin-block: 1rem 1.5rem;
     }

@@ -27,7 +27,7 @@ const COLUMNS = SIZES.map((r, column) => {
           }
         </g>
       }
-      <circle class="dots answer" cx="524" cy="90" r="9" fill="var(--yellow)" />
+      <circle class="dots answer" cx="524" cy="90" r="9" fill="var(--white)" />
       <!-- Hides the half dots outside the glass -->
       <path fill="var(--ink)" d="M310 0h250v18H310zm0 162h250v18H310z" />
       <path

@@ -62,22 +62,7 @@
 
 @if (action) {
   <section class="register wrap" id="register" tabindex="-1" aria-labelledby="register-title">
-    <div class="card">
-      <h2 id="register-title">{{ w.status === 'full' ? 'This workshop is full' : 'Fees' }}</h2>
-      @if (w.fees.length) {
-        <dl class="fees rows mono">
-          @for (fee of w.fees; track fee.label) {
-            <div>
-              <dt>{{ fee.label }}</dt>
-              <dd>{{ amount(fee.amount) }}</dd>
-            </div>
-          }
-        </dl>
-      }
-      @if (site().refundPolicy; as policy) {
-        <p class="text">{{ policy }}</p>
-      }
-    </div>
+    <app-register-form [workshop]="w" />
   </section>
 }
 

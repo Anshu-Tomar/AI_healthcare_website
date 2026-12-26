@@ -1,13 +1,14 @@
 import datetime as dt
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.requests import Request
 
 from app import ratelimit
 from app.config import settings
 from app.models import Workshop
-from app.schemas import SettingsIn, UtrIn, clean_phone
+from app.schemas import SettingsIn, UtrIn, clean_code, clean_phone
 from app.services import csv_safe, payment_screen, public_state, upi_link
 
 
@@ -53,6 +54,17 @@ def test_phone_bad(value):
         clean_phone(value)
 
 
+@pytest.mark.parametrize("value", ["AI-1042", "ai-1042", "AI 1042", "AI1042", "1042", " AI \u2013 1042. "])
+def test_code_ok(value):
+    assert clean_code(value) == "AI-1042"
+
+
+@pytest.mark.parametrize("value", ["", "AI-", "AI-10", "BI-1042", "10421042104210", "AI-१०४२", "1042 1043", None, 1042])
+def test_code_bad(value):
+    with pytest.raises(ValueError):
+        clean_code(value)
+
+
 @pytest.mark.parametrize("value", ["12345678901", "1234567890123", "12345678901a", "१२३४५६७८९०१२", ""])
 def test_utr_bad(value):
     with pytest.raises(ValidationError):
@@ -86,6 +98,22 @@ def test_csv_safe():
     assert csv_safe("=1+1") == "'=1+1"
     assert csv_safe("Asha") == "Asha"
     assert csv_safe(None) == ""
+
+
+def test_rate_limit_forgets_addresses(monkeypatch):
+    clock = iter([0, 1, 2, 59, 60, 61.5, 200])
+    monkeypatch.setattr(ratelimit.time, "monotonic", lambda: next(clock))
+    ratelimit.reset()
+    for _ in range(3):
+        ratelimit.hit("form", "1.1.1.1", 3, 60)  # tries at 0, 1 and 2 seconds
+    with pytest.raises(HTTPException) as e:
+        ratelimit.hit("form", "1.1.1.1", 3, 60)
+    assert (e.value.status_code, e.value.headers) == (429, {"Retry-After": "1"})
+    assert e.value.detail == "Too many tries. Please try again in 1 min."
+    ratelimit.hit("form", "1.1.1.1", 3, 60)  # the first try is 60 seconds old now
+    ratelimit.hit("form", "1.1.1.1", 3, 60)
+    ratelimit.hit("form", "2.2.2.2", 3, 60)
+    assert list(ratelimit._tries) == [("form", "2.2.2.2")]
 
 
 def test_fake_forwarded_ip_is_ignored(monkeypatch):

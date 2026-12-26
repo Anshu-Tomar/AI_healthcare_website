@@ -40,6 +40,27 @@ export interface HomeData {
   past: WorkshopCard[];
 }
 
+/** The answer after a registration. The token opens the payment screen. */
+export interface Registered {
+  registrationCode: string;
+  paymentToken: string;
+}
+
+/** The payment screen of one person. It has no name, email or phone number. */
+export interface Payment {
+  registrationCode: string;
+  workshopSlug: string;
+  workshopTitle: string;
+  feeLabel: string;
+  amount: number;
+  /** The transaction number that the person sent */
+  utr: string | null;
+  screen: 'pay' | 'submitted' | 'paid' | 'waiting_list' | 'closed' | 'not_ready';
+  /** Only on the "pay" screen */
+  upi: { id: string; name: string; link: string } | null;
+  paymentUrl: string | null;
+}
+
 export interface Site {
   contactEmail: string;
   refundPolicy: string;

@@ -9,7 +9,7 @@ import { Footer } from './layout/footer';
     <a class="skip" [routerLink]="[]" fragment="main">Skip to the content</a>
     <header class="wrap">
       <a routerLink="/">
-        <img src="/brand/logo-light.svg" alt="AI Healthcare Workshops" width="183" height="45" />
+        <img src="/brand/logo-light.svg" alt="AI Healthcare Workshops" width="176" height="45" />
       </a>
     </header>
     <main id="main" tabindex="-1"><router-outlet /></main>

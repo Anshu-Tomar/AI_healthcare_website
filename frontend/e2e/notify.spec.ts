@@ -21,7 +21,7 @@ test('a visitor from an ad joins the list', async ({ page, admin }) => {
   await page.getByLabel('WhatsApp number').fill('+91 98765 43210');
   await page.getByLabel('I agree to get workshop updates on WhatsApp.').check();
   await page.getByRole('button', { name: 'Notify me' }).tap();
-  await expect(page.getByRole('status')).toContainText('We will message you on WhatsApp');
+  await expect(page.getByText('Thank you. We will message you on WhatsApp')).toBeInViewport();
   const [saved] = await (await admin.api.get('/api/admin/notify')).json();
   expect(saved).toMatchObject({
     fullName: 'Asha Rao',
@@ -70,7 +70,7 @@ test('on a slow phone, text typed before the app is ready stays', async ({ page,
   await expect(page.getByLabel('Full name')).toHaveValue('Meera Iyer');
   await page.getByLabel('WhatsApp number').fill('9876543212');
   await button.tap();
-  await expect(page.getByRole('status')).toBeVisible();
+  await expect(page.getByText('Thank you. We will message you on WhatsApp')).toBeVisible();
   const saved = await (await admin.api.get('/api/admin/notify')).json();
   expect(saved.map((p: { fullName: string }) => p.fullName)).toContain('Meera Iyer');
 });

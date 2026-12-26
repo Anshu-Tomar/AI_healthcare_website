@@ -104,36 +104,8 @@
   letter-spacing: -0.01em;
 }
 
-/* Fees */
 .register {
   scroll-margin-top: 1rem;
-}
-
-.fees {
-  margin-block: 0.75rem;
-}
-
-.fees > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  padding-block: 0.75rem;
-}
-
-.fees dt {
-  font-size: 1.0625rem;
-}
-
-.fees dd {
-  flex: none;
-  font-size: 1.75rem;
-  line-height: 1.2;
-}
-
-.fees + .text {
-  padding-top: 0.875rem;
-  border-top: 2px solid var(--ink);
 }
 
 /* Instructor */
@@ -167,37 +139,6 @@
   padding-block: 0.25rem;
 }
 
-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  min-height: 3.5rem;
-  padding-block: 0.75rem;
-  font-size: 1.125rem;
-  font-weight: 800;
-  line-height: 1.25;
-  cursor: pointer;
-  list-style: none;
-}
-
-summary::-webkit-details-marker {
-  display: none;
-}
-
-summary::after {
-  content: '';
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath stroke='%23C9B8F4' stroke-width='4' d='M0 9h18M9 0v18'/%3E%3C/svg%3E")
-    no-repeat;
-}
-
-details[open] summary::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath stroke='%23C9B8F4' stroke-width='4' d='M0 9h18'/%3E%3C/svg%3E");
-}
-
 details .text {
   color: var(--lavender);
   padding-bottom: 1rem;
@@ -226,23 +167,5 @@ details .text {
   .plan {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: 3.5rem;
-  }
-
-  .register .card {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    column-gap: 3.5rem;
-    padding: 2rem 2rem 1.5rem;
-  }
-
-  .register h2 {
-    grid-column: 1 / -1;
-  }
-
-  .fees + .text {
-    align-self: center;
-    padding: 0 0 0 2rem;
-    border-top: 0;
-    border-left: 2px solid var(--ink);
   }
 }

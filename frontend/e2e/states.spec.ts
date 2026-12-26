@@ -98,7 +98,9 @@ test('an edit in admin changes the website at once', async ({ page, admin }) => 
   await page.reload();
   await expect(page.getByText('Sat, 14 Feb 2099')).toBeVisible();
   await expect(page.getByText('10:00 AM to 12:00 PM IST')).toBeVisible();
-  await expect(page.getByText('Everyone ₹1,250')).toBeVisible();
+  const facts = page.getByRole('region', { name: 'Workshop details' });
+  await expect(facts.getByText('Everyone ₹1,250')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Everyone ₹1,250' })).toBeChecked();
   await expect(page.getByText('A new plan')).toBeVisible();
   await expect(page.getByText(/AI in simple words|₹299/)).toHaveCount(0);
 });

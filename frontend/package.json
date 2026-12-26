@@ -23,6 +23,7 @@
     "compression": "^1.8.2",
     "express": "^5.1.0",
     "http-proxy-middleware": "^4.2.2",
+    "lean-qr": "^2.7.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -36,6 +37,7 @@
     "@types/express": "^5.0.1",
     "@types/node": "^22.12.0",
     "jsdom": "^31.0.0",
+    "jsqr": "^1.4.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"

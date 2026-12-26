@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from zoneinfo import available_timezones
 
 from pydantic import (AfterValidator, BaseModel, BeforeValidator, ConfigDict, EmailStr, Field,
-                      StringConstraints, field_validator, model_validator)
+                      StringConstraints, WrapValidator, field_validator, model_validator)
 from pydantic.alias_generators import to_camel
 
 
@@ -23,6 +23,22 @@ def clean_phone(value):
     return digits
 
 
+def clean_email(value, check):
+    """pydantic checks the email, but its own error text is too technical for visitors."""
+    try:
+        return check(value)
+    except ValueError:
+        raise ValueError("Enter a full email address, like name@example.com.")
+
+
+def clean_code(value):
+    """Accept 'AI-1042', 'ai 1042' and '1042'. Return 'AI-1042'."""
+    match = re.fullmatch(r"\W*(?:ai)?\W*([0-9]{4,9})\W*", value, re.I) if isinstance(value, str) else None
+    if not match:
+        raise ValueError("Enter your registration code, like AI-1042.")
+    return f"AI-{match[1]}"
+
+
 def https_url(value: str | None) -> str | None:
     if not value:
         return None
@@ -32,6 +48,8 @@ def https_url(value: str | None) -> str | None:
 
 
 Phone = Annotated[str, BeforeValidator(clean_phone)]
+Email = Annotated[EmailStr, WrapValidator(clean_email)]
+RegistrationCode = Annotated[str, BeforeValidator(clean_code)]
 OptionalUrl = Annotated[str | None, Field(max_length=500), AfterValidator(https_url)]
 WorkshopStatus = Literal["draft", "upcoming", "full", "completed"]
 RegistrationStatus = Literal["registered", "payment_submitted", "paid"]
@@ -158,13 +176,20 @@ class ContactIn(ApiIn):
 
 
 class RegistrationIn(ContactIn):
-    email: EmailStr
+    email: Email
     fee_label: text(100)
+    # Made by the browser, so it can safely try again: see register() in routes_public.py.
+    payment_token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{32,64}$")] | None = None
 
 
 class RegistrationOut(Api):
     registration_code: str
     payment_token: str
+
+
+class FindPaymentIn(ApiIn):
+    phone: Phone
+    registration_code: RegistrationCode
 
 
 class UtrIn(ApiIn):
@@ -185,6 +210,7 @@ class PaymentOut(Api):
     fee_label: str
     amount: int
     status: RegistrationStatus
+    utr: str | None  # so people can check what they typed
     screen: Literal["pay", "submitted", "paid", "waiting_list", "closed", "not_ready"]
     upi: UpiOut | None = None
     payment_url: str | None = None

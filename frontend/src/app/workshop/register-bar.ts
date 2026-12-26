@@ -1,14 +1,24 @@
-import { Component, computed, input } from '@angular/core';
+import {
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Workshop } from '../api/models';
 import { actionLabel, formatDayMonth, formatLowestFee } from '../shared/format';
 
-/** On phones: the main button, fixed at the bottom of the screen. */
+/** On phones: the main button, fixed at the bottom of the screen.
+ *  It hides while the form is on the screen. The form has its own button, and needs the space. */
 @Component({
   selector: 'app-register-bar',
   imports: [RouterLink],
   template: `
-    <div class="bar">
+    <div class="bar" [hidden]="formOnScreen()">
       <p class="mono">
         <span>{{ day() }}</span> <span>{{ fee() }}</span>
       </p>
@@ -16,6 +26,9 @@ import { actionLabel, formatDayMonth, formatLowestFee } from '../shared/format';
     </div>
   `,
   styles: `
+    .bar[hidden] {
+      display: none;
+    }
     .bar {
       position: fixed;
       z-index: 2;
@@ -52,4 +65,17 @@ export class RegisterBar {
   protected readonly label = computed(() => actionLabel(this.workshop().status));
   protected readonly day = computed(() => formatDayMonth(this.workshop().date));
   protected readonly fee = computed(() => formatLowestFee(this.workshop().fees));
+  protected readonly formOnScreen = signal(false);
+
+  constructor() {
+    const document = inject(DOCUMENT);
+    const destroyed = inject(DestroyRef);
+    afterNextRender(() => {
+      const watcher = new IntersectionObserver((changes) =>
+        this.formOnScreen.set(changes.at(-1)!.isIntersecting),
+      );
+      watcher.observe(document.querySelector('#register form')!);
+      destroyed.onDestroy(() => watcher.disconnect());
+    });
+  }
 }
