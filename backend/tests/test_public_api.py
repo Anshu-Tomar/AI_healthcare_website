@@ -316,9 +316,14 @@ def test_public_api_never_returns_people_or_upi(client, make, upi):
         assert r.status_code == 200
         for private in ("secret", "98765", "okbank"):
             assert private not in r.text.lower(), path
+    # A picture has no text to search in. It must not depend on the people or on the settings.
+    before = client.get("/api/workshops/demo/link-picture.png").content
+    register(client, 4), client.post("/api/workshops/demo/waitlist", json=person(5))
+    assert client.get("/api/workshops/demo/link-picture.png").content == before
 
 
 def test_every_public_get_route_is_covered_above():
     """If you add a public route, add it to the privacy test too."""
     routes = {p for p, ops in app.openapi()["paths"].items() if "get" in ops and "/admin/" not in p}
-    assert routes == {"/api/health", "/api/site", "/api/home", "/api/workshops/{slug}", "/api/payments/{token}"}
+    assert routes == {"/api/health", "/api/site", "/api/home", "/api/workshops/{slug}", "/api/payments/{token}",
+                      "/api/link-picture.png", "/api/workshops/{slug}/link-picture.png"}

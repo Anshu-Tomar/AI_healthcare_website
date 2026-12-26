@@ -1,12 +1,12 @@
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import link_picture, services
 from . import schemas as s
-from . import services
 from .db import Database
 from .models import NotifyRequest, Registration, WaitlistEntry, Workshop, registration_number
 from .ratelimit import hit, limit
@@ -30,7 +30,8 @@ def shown(cls, w: Workshop, state: str, **calculated):
 
 def details(db: Session, w: Workshop, state: str) -> s.WorkshopPublic:
     left = services.seats_left(w, services.seats_taken(db, w.id).get(w.id, 0))
-    return shown(s.WorkshopPublic, w, state, seats_left=left if state == "upcoming" else None)
+    return shown(s.WorkshopPublic, w, state, seats_left=left if state == "upcoming" else None,
+                 link_picture=link_picture.address(w, state))
 
 
 def public_workshop(db: Session, slug: str) -> tuple[Workshop, str]:
@@ -85,6 +86,22 @@ def home(db: Database):
 @router.get("/workshops/{slug}", response_model=s.WorkshopPublic)
 def workshop(slug: str, db: Database):
     return details(db, *public_workshop(db, slug))
+
+
+def picture(texts: link_picture.Texts) -> Response:
+    return Response(link_picture.draw(texts), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/link-picture.png", response_class=Response)
+def website_picture():
+    """For links to pages that are not about one workshop."""
+    return picture(link_picture.WEBSITE)
+
+
+@router.get("/workshops/{slug}/link-picture.png", response_class=Response)
+def workshop_picture(slug: str, db: Database):
+    return picture(link_picture.texts(*public_workshop(db, slug)))
 
 
 @router.post("/workshops/{slug}/registrations", response_model=s.RegistrationOut,

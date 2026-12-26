@@ -14,10 +14,10 @@ export const apiUrl = `http://localhost:${port + 1}`;
 export const brokenSite = `http://localhost:${port + 2}`;
 export const admin = { email: 'admin@example.com', password: 'only for browser tests' };
 
-const website = (sitePort: number, api: string) => ({
+const website = (sitePort: number, api: string, siteUrl = '') => ({
   command: 'node dist/frontend/server/server.mjs',
   url: `http://localhost:${sitePort}/healthz`,
-  env: { PORT: String(sitePort), API_URL: api },
+  env: { PORT: String(sitePort), API_URL: api, SITE_URL: siteUrl },
 });
 
 export default defineConfig({
@@ -46,6 +46,7 @@ export default defineConfig({
       },
     },
     website(port, apiUrl),
-    website(port + 2, 'http://localhost:9'), // no API there, to test what visitors see when it is down
+    // No API there, to test what visitors see when it is down. This one also has a public address.
+    website(port + 2, 'http://localhost:9', 'www.example.com'),
   ],
 });

@@ -27,6 +27,9 @@ def validation_error(_: Request, exc: RequestValidationError):
 @app.middleware("http")
 async def headers(request: Request, call_next):
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
+    # Only the link pictures have their own rule, because they have no data about people.
+    response.headers.setdefault("Cache-Control", "no-store")
     response.headers["X-Content-Type-Options"] = "nosniff"
+    if response.headers.get("Content-Type") != "image/png":
+        response.headers["X-Robots-Tag"] = "noindex"  # Google should show our pages, not this data
     return response

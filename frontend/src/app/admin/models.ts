@@ -2,7 +2,10 @@ import { Fee, Site, Workshop, WorkshopStatus } from '../api/models';
 
 /** The data of the admin API. It needs a login. */
 
-export interface AdminWorkshop extends Omit<Workshop, 'status' | 'fees' | 'seatsLeft'> {
+export interface AdminWorkshop extends Omit<
+  Workshop,
+  'status' | 'fees' | 'seatsLeft' | 'linkPicture'
+> {
   id: number;
   status: 'draft' | WorkshopStatus;
   fees: (Fee & { paymentUrl: string | null })[];

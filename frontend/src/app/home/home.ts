@@ -1,5 +1,4 @@
-import { Component, effect, inject, input } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { Component, input } from '@angular/core';
 import { Loaded } from '../api/load';
 import { HomeData } from '../api/models';
 import { ProblemPage } from '../layout/problem';
@@ -30,12 +29,4 @@ import { WorkshopList } from '../workshop/workshop-list';
 })
 export class Home {
   readonly result = input.required<Loaded<HomeData>>();
-
-  constructor() {
-    const title = inject(Title);
-    effect(() => {
-      const hero = this.result().data?.hero;
-      title.setTitle(`${hero ? hero.title + ' | ' : ''}AI Healthcare Workshops`);
-    });
-  }
 }

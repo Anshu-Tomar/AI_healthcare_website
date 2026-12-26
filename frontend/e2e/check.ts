@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { expect } from './fixtures';
 
 export const longWord = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
@@ -63,7 +64,7 @@ export async function check(page: Page) {
 
 /** Reads a QR code from a picture, with a different program than the one that made it. */
 export async function readQr(page: Page, picture: Buffer): Promise<string> {
-  await page.addScriptTag({ path: 'node_modules/jsqr/dist/jsQR.js' });
+  await page.evaluate(readFileSync('node_modules/jsqr/dist/jsQR.js', 'utf8'));
   return page.evaluate(async (data) => {
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;

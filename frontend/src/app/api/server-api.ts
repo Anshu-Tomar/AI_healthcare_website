@@ -1,9 +1,7 @@
 import { FetchBackend, HttpEvent, HttpRequest } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-
-/** Address of the Python API, seen from this Node server. Only server code may import this file. */
-export const apiUrl = (process.env['API_URL'] || 'http://localhost:8000').replace(/\/+$/, '');
+import { apiUrl } from '../../server/settings';
 
 /** While rendering on the server, "/api/..." goes straight to the Python API. */
 @Injectable()

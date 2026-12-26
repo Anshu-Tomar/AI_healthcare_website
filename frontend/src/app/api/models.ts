@@ -32,6 +32,8 @@ export interface Workshop extends WorkshopCard {
   seatsTotal: number;
   /** Only a number when half of the seats or fewer are free */
   seatsLeft: number | null;
+  /** The address of the picture for WhatsApp and other apps. It changes when the picture changes. */
+  linkPicture: string;
   instructor: { name: string; bio: string; photoUrl: string | null };
   faqs: { question: string; answer: string }[];
 }

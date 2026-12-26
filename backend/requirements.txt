@@ -7,4 +7,5 @@ pydantic>=2.8,<3
 pydantic-settings>=2.4,<3
 email-validator>=2.2,<3
 argon2-cffi>=23.1,<26
+pillow>=11,<14
 tzdata

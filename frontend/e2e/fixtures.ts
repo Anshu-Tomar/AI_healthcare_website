@@ -89,8 +89,9 @@ export class Admin {
 }
 
 /** Every test starts with no public workshop, and fails if the page writes an error to the console.
+ *  This also finds everything that the Content-Security-Policy blocks.
  *  The names, numbers and UPI ID in these tests are not real. */
-export const test = base.extend<{ admin: Admin; noErrors: void }, { session: Admin }>({
+export const test = base.extend<{ admin: Admin; errors: string[] }, { session: Admin }>({
   session: [
     async ({ playwright }, use) => {
       const api = await playwright.request.newContext({ baseURL: apiUrl });
@@ -106,7 +107,7 @@ export const test = base.extend<{ admin: Admin; noErrors: void }, { session: Adm
     expect((await session.api.post('/api/test/new-visitor')).status()).toBe(200);
     await use(session);
   },
-  noErrors: [
+  errors: [
     async ({ page }, use) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
@@ -115,7 +116,7 @@ export const test = base.extend<{ admin: Admin; noErrors: void }, { session: Adm
         if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
           errors.push(m.text());
       });
-      await use();
+      await use(errors);
       expect(errors).toEqual([]);
     },
     { auto: true },

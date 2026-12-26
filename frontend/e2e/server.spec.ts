@@ -42,6 +42,72 @@ test('pages are never cached, so visitors do not see an old date', async ({ requ
   expect((await request.get('/')).headers()['cache-control']).toBe('no-cache');
 });
 
+test('Google and link previews get the facts of the next workshop', async ({
+  request,
+  admin,
+  baseURL,
+}) => {
+  const w = await admin.add({ startTime: '17:00', fees: [{ amount: 795 }] });
+  const response = await request.get('/?utm_source=instagram', { maxRedirects: 0 });
+  const html = await response.text();
+  const tag = (name: string) => new RegExp(`"${name}" content="(.*?)"`).exec(html)?.[1];
+  expect(html).toContain(`<title>AI Healthcare Workshops: ${w.title}</title>`);
+  expect(html).toContain(`<link rel="canonical" href="${baseURL}/">`);
+  expect(tag('og:title')).toBe(w.title);
+  expect(tag('og:description')).toBe(
+    'Sat, 17 Jan 2099, 5:00 PM to 7:00 PM IST. ₹795. Live online.',
+  );
+  expect(tag('og:image')).toContain(`${baseURL}/api/workshops/${w.slug}/link-picture.png?v=`);
+
+  const picture = await request.get(tag('og:image')!);
+  expect(picture.headers()['content-type']).toBe('image/png');
+  expect(picture.headers()['x-robots-tag']).toBeUndefined();
+});
+
+test('robots.txt and sitemap.xml list only the public pages', async ({
+  request,
+  admin,
+  baseURL,
+}) => {
+  const next = await admin.add();
+  const past = await admin.add({ date: '2020-01-01' });
+  await admin.add({ status: 'draft' });
+  expect(await (await request.get('/robots.txt')).text()).toContain(`${baseURL}/sitemap.xml`);
+  const list = await (await request.get('/sitemap.xml')).text();
+  expect([...list.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])).toEqual([
+    `${baseURL}/`,
+    `${baseURL}/workshops/${next.slug}`,
+    `${baseURL}/workshops/${past.slug}`,
+    `${baseURL}/privacy`,
+  ]);
+});
+
+test('every other address leads to the public address, and keeps the ad', async ({ request }) => {
+  const open = (path: string, host: string) =>
+    request.get(brokenSite + path, { headers: { host }, maxRedirects: 0 });
+  const moved = await open('/workshops/demo?utm_source=instagram', 'example.com');
+  expect(moved.status()).toBe(301);
+  expect(moved.headers()['location']).toBe(
+    'https://www.example.com/workshops/demo?utm_source=instagram',
+  );
+  const page = await open('/continue-payment', 'www.example.com');
+  expect(page.status()).toBe(200);
+  expect(page.headers()['strict-transport-security']).toBeTruthy();
+  expect((await open('/healthz', '10.0.0.1')).status()).toBe(200); // the hosting checks this
+});
+
+test('the browser does not run a script that is not ours', async ({ page, admin, errors }) => {
+  await admin.add();
+  await page.route('/', async (route) => {
+    const response = await route.fetch();
+    const foreign = '<script>document.title = "Foreign"</script></body>';
+    await route.fulfill({ response, body: (await response.text()).replace('</body>', foreign) });
+  });
+  await page.goto('/');
+  await expect(page).toHaveTitle(/^AI Healthcare Workshops/);
+  expect(errors.splice(0)).toEqual([expect.stringContaining('Content Security Policy')]);
+});
+
 test('an unknown address answers 404', async ({ page }) => {
   expect((await page.goto('/does-not-exist'))?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('We could not find this page');

@@ -2,7 +2,7 @@ import { workshop } from '../testing';
 import { AdminWorkshop, Registration } from './models';
 
 /** Only for the unit tests. */
-const { seatsLeft: _, ...content } = workshop;
+const { seatsLeft: _, linkPicture: __, ...content } = workshop;
 
 export const adminWorkshop: AdminWorkshop = {
   ...content,

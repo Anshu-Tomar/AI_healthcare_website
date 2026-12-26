@@ -6,6 +6,8 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1E1033" />
+    <!-- Google may show a large picture next to our pages. -->
+    <meta name="robots" content="max-image-preview:large" />
     <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -32,6 +34,7 @@
     />
   </head>
   <body>
-    <app-root></app-root>
+    <!-- See src/server/security.ts -->
+    <app-root ngCspNonce="nonce-of-this-visit"></app-root>
   </body>
 </html>

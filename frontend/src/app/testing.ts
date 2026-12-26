@@ -26,6 +26,7 @@ export const workshop: Workshop = {
   ],
   seatsTotal: 20,
   seatsLeft: null,
+  linkPicture: '/api/workshops/demo/link-picture.png?v=1',
   instructor: { name: 'Teacher', bio: 'Bio', photoUrl: null },
   faqs: [{ question: 'Q?', answer: 'A.' }],
 };

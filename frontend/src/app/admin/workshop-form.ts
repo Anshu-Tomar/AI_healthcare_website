@@ -199,6 +199,7 @@ export class WorkshopForm implements OnInit {
       ...body,
       status: body.status === 'draft' ? 'upcoming' : body.status,
       seatsLeft: null,
+      linkPicture: '',
     });
     this.goTo('.preview button', 0);
   }
