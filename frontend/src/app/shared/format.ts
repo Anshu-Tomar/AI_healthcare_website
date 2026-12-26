@@ -51,10 +51,16 @@ export function formatTime(w: Pick<WorkshopCard, 'startTime' | 'durationMinutes'
   return `${clock(start)} to ${clock(start + w.durationMinutes)} ${zone}`;
 }
 
+/** 7 and "seat" -> "7 seats" */
+export function formatCount(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 /** 90 -> "1 hour 30 minutes" */
 export function formatDuration(minutes: number): string {
-  const count = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
-  return [count(Math.floor(minutes / 60), 'hour'), count(minutes % 60, 'minute')]
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && formatCount(hours, 'hour'), rest && formatCount(rest, 'minute')]
     .filter(Boolean)
     .join(' ');
 }

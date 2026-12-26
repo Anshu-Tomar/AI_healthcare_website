@@ -5,12 +5,13 @@ import { Tube } from '../layout/tube';
 import { RegisterForm } from '../register/register-form';
 import { actionLabel, splitHook } from '../shared/format';
 import { RegisterBar } from './register-bar';
+import { SeatsBadge } from './seats-badge';
 import { WorkshopFacts } from './workshop-facts';
 
 /** All sections of one workshop. The home page and the workshop page both use this. */
 @Component({
   selector: 'app-workshop-details',
-  imports: [RegisterBar, RegisterForm, RouterLink, Tube, WorkshopFacts],
+  imports: [RegisterBar, RegisterForm, RouterLink, SeatsBadge, Tube, WorkshopFacts],
   templateUrl: './workshop-details.html',
   styleUrls: ['../layout/hero.css', './workshop-details.css'],
 })

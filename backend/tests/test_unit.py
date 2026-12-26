@@ -9,7 +9,7 @@ from app import ratelimit
 from app.config import settings
 from app.models import Workshop
 from app.schemas import SettingsIn, UtrIn, clean_code, clean_phone
-from app.services import csv_safe, payment_screen, public_state, upi_link
+from app.services import csv_safe, payment_screen, public_state, seats_left, upi_link
 
 
 def workshop(**kw):
@@ -32,6 +32,12 @@ BEFORE = dt.datetime(2027, 1, 10, tzinfo=dt.timezone.utc)
 ])
 def test_state(changes, taken, expected):
     assert public_state(workshop(**changes), taken, BEFORE) == expected
+
+
+@pytest.mark.parametrize("total,taken,left", [
+    (20, 0, None), (20, 9, None), (20, 10, 10), (20, 19, 1), (20, 20, None), (20, 21, None), (5, 2, None), (5, 3, 2), (1, 0, 1)])
+def test_seats_left_only_from_half(total, taken, left):
+    assert seats_left(workshop(seats_total=total), taken) == left
 
 
 def test_workshop_becomes_past_at_midnight_in_its_own_timezone():

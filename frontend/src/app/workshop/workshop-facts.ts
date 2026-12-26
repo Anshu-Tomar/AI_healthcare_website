@@ -37,6 +37,9 @@ import { formatAmount, formatDate, formatDuration, formatTime } from '../shared/
           <div>
             <dt>Seats</dt>
             <dd>{{ workshop().seatsTotal }}</dd>
+            @if (workshop().seatsLeft; as left) {
+              <dd>{{ left }} left</dd>
+            }
           </div>
           @if (workshop().fees.length) {
             <div class="fee">

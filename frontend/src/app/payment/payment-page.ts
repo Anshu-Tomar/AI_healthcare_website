@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -30,7 +31,7 @@ const TITLES: Record<Payment['screen'], string> = {
 /** /payment/:token. The token is secret, so only the person who registered can open this page. */
 @Component({
   selector: 'app-payment-page',
-  imports: [ProblemPage, RouterLink, UtrForm],
+  imports: [NgTemplateOutlet, ProblemPage, RouterLink, UtrForm],
   templateUrl: './payment-page.html',
   styleUrl: './payment-page.css',
   // Our server sends only "Loading". The phone then builds the page new (see loadPayment).

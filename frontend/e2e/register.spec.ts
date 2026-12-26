@@ -5,11 +5,11 @@ import { expect, settings, test } from './fixtures';
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
 const registerButton = (page: Page) => page.getByRole('button', { name: 'Register now' });
 
-async function fill(page: Page, phone: string) {
+async function fill(page: Page, phone: string, fee = 'Student') {
   await page.getByLabel('Full name').fill('Asha Rao');
   await page.getByLabel('Email').fill('asha@example.com');
   await page.getByLabel('WhatsApp number').fill(phone);
-  await page.getByRole('radio', { name: 'Student' }).check();
+  if (fee) await page.getByRole('radio', { name: fee }).check();
   await page.getByLabel('I agree to get workshop updates on WhatsApp.').check();
 }
 
@@ -31,22 +31,25 @@ async function readQr(page: Page, picture: Buffer): Promise<string> {
 
 test('from the ad to a confirmed seat', async ({ page, context, admin }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const w = await admin.add();
+  const w = await admin.add({ fees: [{ label: 'For everyone', amount: 795 }] });
   await page.goto('/?utm_source=instagram&utm_medium=paid&utm_campaign=jan');
   await page.getByRole('link', { name: 'Register now' }).tap();
-  await fill(page, '+91 98765 43210');
-  await expect(page.getByText('Your fee ₹299')).toBeVisible();
+  await expect(page.getByRole('radio')).toHaveCount(0); // one fee: nothing to choose
+  await fill(page, '+91 98765 43210', '');
+  await expect(page.getByText('Your fee ₹795')).toBeVisible();
   await registerButton(page).tap();
 
   await expect(h1(page)).toHaveText('You are registered.');
   await expect(h1(page)).toBeInViewport();
+  const refund = page.getByText('we will refund your payment and send a screenshot of the refund');
+  await expect(refund).toBeVisible();
   const [person] = await admin.registrations(w.id);
   expect(person).toMatchObject({
     fullName: 'Asha Rao',
     email: 'asha@example.com',
     phone: '9876543210',
-    feeLabel: 'Student',
-    amount: 299,
+    feeLabel: 'For everyone',
+    amount: 795,
     status: 'registered',
     utmSource: 'instagram',
     utmMedium: 'paid',
@@ -56,8 +59,8 @@ test('from the ad to a confirmed seat', async ({ page, context, admin }) => {
   await expect(page.getByText(code, { exact: true })).toBeVisible();
 
   // The QR code on the screen, and the picture in the phone after "Download QR"
-  const link = `upi://pay?pa=secret-id%40upi&pn=Secret%20Name&am=299&cu=INR&tn=${code}`;
-  const qr = page.getByRole('img', { name: 'UPI QR code to pay ₹299 to Secret Name' });
+  const link = `upi://pay?pa=secret-id%40upi&pn=Secret%20Name&am=795&cu=INR&tn=${code}`;
+  const qr = page.getByRole('img', { name: 'UPI QR code to pay ₹795 to Secret Name' });
   await page.setViewportSize({ width: 320, height: 640 });
   const size = (await qr.boundingBox())!;
   expect(size.width).toBe(size.height);
@@ -81,6 +84,7 @@ test('from the ad to a confirmed seat', async ({ page, context, admin }) => {
     '123456789012',
   ])
     await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await expect(refund).toBeVisible();
   await expect(page.getByText(settings.upiId)).toHaveCount(0);
 
   const [sent] = await admin.registrations(w.id);
@@ -88,6 +92,7 @@ test('from the ad to a confirmed seat', async ({ page, context, admin }) => {
   await admin.api.put(`/api/admin/registrations/${sent.id}/status`, { data: { status: 'paid' } });
   await page.reload();
   await expect(h1(page)).toHaveText('Your seat is confirmed.');
+  await expect(refund).toHaveCount(0);
 });
 
 test('"Copy UPI ID" also works in old browsers inside other apps', async ({ page, admin }) => {
@@ -134,9 +139,7 @@ test('someone else takes the last seat while a person types', async ({ page, adm
   const w = await admin.add({ seatsTotal: 1 });
   await page.goto('/?utm_source=instagram');
   await fill(page, '9876543210');
-  const other = await admin.register(w.slug, { phone: '9876500000' });
-  const utr = { utr: '222233334444' };
-  await admin.api.post(`/api${other.replace('payment', 'payments')}/utr`, { data: utr });
+  await admin.registerAndPay(w.slug, { phone: '9876500000' });
 
   await registerButton(page).tap();
   await expect(page.getByRole('heading', { name: 'This workshop is full' })).toBeVisible();

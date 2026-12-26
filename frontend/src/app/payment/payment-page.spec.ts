@@ -16,7 +16,10 @@ const payment: Payment = {
   paymentUrl: null,
 };
 const refund = 'If we cancel the class, you will get a full refund.';
-const promise = 'We will check your payment and confirm your seat on WhatsApp within 24 hours.';
+const promise = [
+  'We will check your payment and confirm your seat on WhatsApp within 24 hours.',
+  'If we cannot confirm your seat, we will refund your payment and send a screenshot of the refund to your WhatsApp number.',
+];
 
 const show = (changes: Partial<Payment> = {}) =>
   open(PaymentPage, {
@@ -27,7 +30,10 @@ const show = (changes: Partial<Payment> = {}) =>
 describe('PaymentPage', () => {
   it('pay: shows the fee, the code, the UPI ID and what happens next', async () => {
     const { page, texts } = await show();
-    expect(texts('h1, .lead')).toEqual(['You are registered.', 'Now pay ₹299 to get your seat.']);
+    expect(texts('h1, .lead')).toEqual([
+      'You are registered.',
+      'Now pay ₹299 to get your seat. If we cannot confirm it, you get a full refund.',
+    ]);
     expect(texts('dd')).toEqual([
       'AI-1042',
       'Demo title',
@@ -35,7 +41,7 @@ describe('PaymentPage', () => {
       'teacher@upi',
       'Teacher Name',
     ]);
-    expect(page.textContent).toContain(promise);
+    expect(texts('.promise p')).toEqual(promise);
     expect(page.textContent).toContain(refund);
     expect(page.textContent).not.toContain('pay with this link');
     expect(document.activeElement).toBe(page.querySelector('h1'));
@@ -56,6 +62,7 @@ describe('PaymentPage', () => {
     const { page, texts } = await show({ screen, upi: null });
     expect(texts('h1')).toEqual([title]);
     expect(texts('.lead + .button')).toEqual(buttons);
+    expect(texts('.promise p')).toEqual(screen === 'submitted' ? promise : []);
     expect(page.querySelector('img, .buttons')).toBeNull();
     expect(page.textContent).toContain('AI-1042');
     expect(page.textContent).not.toMatch(/undefined|null/);
@@ -74,7 +81,7 @@ describe('PaymentPage', () => {
     await tap('form button');
     expect(await answer(url, saved('123456789012'))).toEqual({ utr: '123456789012' });
     expect(texts('h1')).toEqual(['Thank you. We got your transaction number.']);
-    expect(page.textContent).toContain(promise);
+    expect(texts('.promise p')).toEqual(promise);
     expect(page.textContent).not.toContain('teacher@upi');
     expect(texts('dd').at(-1)).toBe('123456789012');
 

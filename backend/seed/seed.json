@@ -13,10 +13,10 @@
       "title": "How AI Predicts Disease Risk",
       "summary": "A 2-hour live online class. See how AI predicts disease risk, why it gives an answer, and where it makes mistakes.",
       "date": "2027-01-17",
-      "startTime": "",
+      "startTime": "17:00",
       "timezone": "Asia/Kolkata",
       "durationMinutes": 120,
-      "mode": "Live online",
+      "mode": "Live on Zoom",
       "level": "No coding needed",
       "audience": [
         "Nursing, pharmacy and lab students",
@@ -40,8 +40,7 @@
         {"time": "110-120 min", "topic": "Your questions"}
       ],
       "fees": [
-        {"label": "Student", "amount": 299},
-        {"label": "Professional", "amount": 499}
+        {"label": "For everyone", "amount": 795}
       ],
       "seatsTotal": 20,
       "instructor": {
@@ -50,7 +49,12 @@
       },
       "faqs": [
         {"question": "Do I need coding?", "answer": "No. You run a ready notebook in Google Colab. A laptop is best, and you need a free Google account."},
+        {"question": "How do I join the class?", "answer": "The class is live on Zoom. After we confirm your seat, we send you the Zoom link on WhatsApp."},
+        {"question": "Can I join from my phone?", "answer": "Yes, Zoom works on a phone. But for the project in Google Colab, a laptop is best."},
+        {"question": "Is the fee the same for everyone?", "answer": "Yes. Students and professionals pay the same fee."},
         {"question": "When do I pay?", "answer": "You pay by UPI right after you register. We confirm your seat after we check the payment."},
+        {"question": "Can I get a refund?", "answer": "Yes. You get a full refund if we cannot confirm your seat, if we cancel the class, or if you cancel at least 48 hours before the class."},
+        {"question": "What happens when all seats are taken?", "answer": "We close registration. You can still join the waiting list, and we message you on WhatsApp if a seat opens."},
         {"question": "Is this medical advice?", "answer": "No. This class is for learning only. All demo data is fake."}
       ]
     }

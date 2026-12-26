@@ -67,13 +67,22 @@
   --gutter: 1rem;
   --section: 3.5rem;
   --radius: 1rem;
+  --header: 4.5rem;
+  --logo: 11rem;
   --bar: 4.5rem; /* the fixed button on phones */
+}
+
+@media (max-width: 22rem) {
+  :root {
+    --logo: 9rem; /* very small phones: the badge needs space next to the logo */
+  }
 }
 
 @media (min-width: 48rem) {
   :root {
     --gutter: 2rem;
     --section: 5.5rem;
+    --header: 5.5rem;
   }
 }
 

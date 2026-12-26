@@ -37,11 +37,15 @@ describe('RegisterForm', () => {
     expect(texts('.total')).toEqual(['Your fee ₹499']);
   });
 
-  it('chooses the fee itself when there is only one', async () => {
-    const one = { ...workshop, fees: [{ label: 'Everyone', amount: 1250 }] };
-    const { field, texts } = await open(RegisterForm, { workshop: one });
-    expect(field('[name=feeLabel]').checked).toBe(true);
+  it('asks for no choice when there is only one fee', async () => {
+    const one = { ...workshop, fees: [{ label: 'For everyone', amount: 1250 }] };
+    const { answer, field, fill, tap, texts } = await open(RegisterForm, { workshop: one });
+    expect(field('fieldset, [name=feeLabel]')).toBeNull();
     expect(texts('.total')).toEqual(['Your fee ₹1,250']);
+    const { feeLabel: _, ...others } = answers;
+    await fill(others);
+    await tap('button');
+    expect((await answer(url, {}, 502)).feeLabel).toBe('For everyone');
   });
 
   it('sends the answers and opens the payment screen', async () => {

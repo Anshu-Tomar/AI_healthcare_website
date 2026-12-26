@@ -63,8 +63,21 @@ section p + p {
   font-weight: 800;
 }
 
-.after {
-  margin-top: 1rem;
+.promise {
+  max-width: 40rem;
+  margin-block: 0.75rem 1.25rem;
+}
+
+.promise p + p {
+  margin-top: 0.5rem;
+}
+
+/* On the white card: a box, so people see it before they pay */
+.card .promise {
+  margin-block: 1.25rem 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: #c9b8f447;
 }
 
 details {

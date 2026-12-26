@@ -17,15 +17,13 @@ import { Footer } from './layout/footer';
   `,
   styles: `
     header {
-      padding-block: 0.75rem;
+      display: flex;
+      align-items: center;
+      height: var(--header);
     }
-    header a {
-      display: inline-block;
-    }
-    @media (min-width: 48rem) {
-      header {
-        padding-block: 1.25rem 0.5rem;
-      }
+    img {
+      width: var(--logo);
+      height: auto;
     }
     .skip {
       position: absolute;

@@ -53,6 +53,22 @@ describe('WorkshopDetails', () => {
     expect(titles).toContain('This workshop is full');
   });
 
+  it.each<[string, string, string, Partial<Workshop>]>([
+    ['Only 20 seats Hurry up!', 'Only for the first 20 people.', '20', {}],
+    ['7 seats left Hurry up!', 'Only 7 seats left.', '207 left', { seatsLeft: 7 }],
+    ['1 seat left Hurry up!', 'Only 1 seat left.', '201 left', { seatsLeft: 1 }],
+    ['', '', '20', { status: 'full' }],
+    ['', '', '', { status: 'completed' }],
+  ])('says how many seats there are: "%s"', async (badge, form, tile, changes) => {
+    const { page } = await show(changes);
+    const text = (selector: string) =>
+      page.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    expect(text('app-seats-badge')).toBe(badge && `${badge} Go to the form`);
+    expect(text('.seats b')).toBe(form);
+    const seats = [...page.querySelectorAll('dl > div')].find((e) => /^Seats/.test(e.textContent!));
+    expect(seats?.textContent?.replace('Seats', '') ?? '').toBe(tile);
+  });
+
   it('completed: no registration, no fees, no "announced soon"', async () => {
     const { page, buttons } = await show({ status: 'completed' });
     expect(buttons).toEqual(['See the next workshop']);

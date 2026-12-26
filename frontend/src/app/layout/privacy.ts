@@ -12,7 +12,7 @@ import { SiteStore } from '../api/load';
       <h3>When you register or join a waiting list</h3>
       <ul>
         <li>Your full name, email and WhatsApp number</li>
-        <li>The fee you choose, for example student or professional</li>
+        <li>Your fee for the workshop</li>
         <li>
           When you register: your registration code, the status of your payment, and the transaction
           number (UTR) that you send us

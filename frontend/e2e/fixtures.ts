@@ -67,6 +67,16 @@ export class Admin {
     return `/payment/${(await response.json()).paymentToken}`;
   }
 
+  /** Registers a person who also sends a transaction number, so they take a seat. */
+  async registerAndPay(slug: string, changes: Record<string, unknown> = {}) {
+    const path = await this.register(slug, changes);
+    const utr = String(++this.count).padStart(12, '7');
+    const url = `/api${path.replace('payment', 'payments')}/utr`;
+    const response = await this.api.post(url, { data: { utr } });
+    expect(response.status(), await response.text()).toBe(200);
+    return path;
+  }
+
   async registrations(id: number) {
     return (await this.api.get(`/api/admin/workshops/${id}/registrations`)).json();
   }

@@ -16,7 +16,7 @@ import { Registered, Workshop } from '../api/models';
 import { contactAnswers, contactQuestions } from '../shared/contact';
 import { Consent, Done, Field, Submit } from '../shared/form-parts';
 import { FormSender } from '../shared/form-sender';
-import { actionLabel, formatAmount } from '../shared/format';
+import { actionLabel, formatAmount, formatCount } from '../shared/format';
 
 /** The registration form. When the workshop is full, it is the form for the waiting list. */
 @Component({
@@ -42,6 +42,12 @@ export class RegisterForm implements OnInit {
   /** Changes when someone else takes the last seat while this person is typing. */
   protected readonly full = linkedSignal(() => this.workshop().status === 'full');
   protected readonly label = computed(() => actionLabel(this.full() ? 'full' : 'upcoming'));
+  protected readonly seats = computed(() => {
+    const { seatsLeft: left, seatsTotal } = this.workshop();
+    return left
+      ? `Only ${formatCount(left, 'seat')} left.`
+      : `Only for the first ${seatsTotal} people.`;
+  });
   protected readonly duplicate = signal(false);
   protected readonly done = signal('');
 
@@ -60,6 +66,7 @@ export class RegisterForm implements OnInit {
     this.form.controls.phone.valueChanges.subscribe(() => (this.token = newToken()));
   }
 
+  /** With one fee, there is nothing to choose. */
   ngOnInit(): void {
     const { fees } = this.workshop();
     if (fees.length === 1) this.form.controls.feeLabel.setValue(fees[0].label);

@@ -109,7 +109,8 @@ The browser never calls the API directly. The website server passes `/api` on to
 
 | Situation | Home page |
 |---|---|
-| A workshop is upcoming | The nearest one with all details and "Register now" |
+| A workshop is upcoming | The nearest one with all details, "Register now", and a badge: "Only 20 seats. Hurry up!" |
+| Half of its seats or fewer are free | The badge and the form show the real number: "7 seats left" |
 | It is full | The button is "Join the waiting list" |
 | More are upcoming | "More workshops" with cards |
 | Its date is over | It moves to "Past workshops" |
@@ -121,8 +122,8 @@ After the registration, the payment screen (`/payment/...`) shows:
 
 | Situation | Payment screen |
 |---|---|
-| Not paid | Fee, UPI QR code, "Copy UPI ID", "Download QR", and a field for the 12-digit UTR |
-| UTR sent | "We will check your payment and confirm your seat on WhatsApp within 24 hours." The number can be corrected. |
+| Not paid | Fee, UPI QR code, "Copy UPI ID", "Download QR", a field for the 12-digit UTR, and the refund promise |
+| UTR sent | "We will check your payment and confirm your seat on WhatsApp within 24 hours." and the refund promise. The number can be corrected. |
 | The admin marked it as paid | "Your seat is confirmed." |
 | All seats were taken before the person paid | "This workshop is full." and the waiting list |
 | The workshop is over, or hidden | "Registration is closed." |
@@ -134,6 +135,9 @@ After the registration, the payment screen (`/payment/...`) shows:
 - **Yellow:** at most two places on one screen: the key words at the end of the hook, and the dot in the logo.
 - **Colours:** change them at the top of `frontend/src/styles.css`.
 - **Seat:** taken when the person sends a UTR or the admin marks them as paid. When all seats are taken, the workshop is full.
+- **Free seats:** the API sends `seatsLeft` only when half of the seats or fewer are free, so a new workshop does not look empty.
+- **Fees:** with one fee, the form asks for no choice. With two or more, people choose one.
+- **Refund promise:** "If we cannot confirm your seat, we will refund your payment and send a screenshot of the refund to your WhatsApp number." The organiser does this by hand. The text is in `frontend/src/app/payment/payment-page.html`.
 - **Past:** a workshop is past after midnight at the end of its date, in its own timezone.
 - **UTR:** 12 digits, and each number can be used once. It is saved even if the last seat was just taken, because the person may have sent money already. Check `seatsTaken` in admin.
 - **Payment link:** uses a secret token. The registration code alone opens nothing.

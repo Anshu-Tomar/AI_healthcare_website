@@ -136,6 +136,7 @@ class WorkshopIn(ApiIn, WorkshopFields):
 class WorkshopPublic(WorkshopFields):
     # Calculated from date and seats. Never "draft". See services.public_state.
     status: Literal["upcoming", "full", "completed"]
+    seats_left: int | None  # see services.seats_left
 
 
 class WorkshopCard(Api):

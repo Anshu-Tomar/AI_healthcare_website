@@ -30,6 +30,8 @@ export interface Workshop extends WorkshopCard {
   agenda: { time: string; topic: string }[];
   fees: Fee[];
   seatsTotal: number;
+  /** Only a number when half of the seats or fewer are free */
+  seatsLeft: number | null;
   instructor: { name: string; bio: string; photoUrl: string | null };
   faqs: { question: string; answer: string }[];
 }

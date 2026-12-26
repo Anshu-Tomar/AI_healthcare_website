@@ -10,7 +10,12 @@
     <p class="title">{{ w.title }}</p>
     <p class="text">{{ w.summary }}</p>
     @if (action) {
-      <a class="button wide-only" [routerLink]="[]" fragment="register">{{ action }}</a>
+      <div class="actions">
+        <a class="button wide-only" [routerLink]="[]" fragment="register">{{ action }}</a>
+        @if (w.status === 'upcoming') {
+          <app-seats-badge [workshop]="w" />
+        }
+      </div>
     } @else {
       <p class="over">This workshop is over.</p>
       <a class="button" routerLink="/">See the next workshop</a>

@@ -153,7 +153,10 @@ details .text {
     font-size: 1.625rem;
   }
 
-  .intro .button {
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
     margin-top: 1.75rem;
   }
 

@@ -35,10 +35,11 @@ def test_seed_is_valid_and_never_overwrites(client, db, monkeypatch):
     assert seed(db) == 0
     hero = client.get("/api/home").json()["hero"]
     assert hero["slug"] == "ai-disease-risk-jan-2027"
-    assert hero["startTime"] == ""
+    assert (hero["startTime"], hero["mode"], hero["seatsTotal"]) == ("17:00", "Live on Zoom", 20)
     assert len(hero["agenda"]) == 7
-    assert [f["amount"] for f in hero["fees"]] == [299, 499]
-    assert "right after you register" in hero["faqs"][1]["answer"]
+    assert [f["amount"] for f in hero["fees"]] == [795]
+    answers = {f["question"]: f["answer"] for f in hero["faqs"]}
+    assert "right after you register" in answers["When do I pay?"]
 
 
 def test_settings_command_keeps_what_you_do_not_change(client, db, make, monkeypatch):
@@ -90,10 +91,17 @@ def test_full_after_last_seat_then_waitlist(client, make, upi):
     make(seatsTotal=2)
     unpaid = register(client, 9).json()["paymentToken"]
     assert client.post("/api/workshops/demo/waitlist", json=person(5)).json()["detail"]["code"] == "not_full"
+
+    def seats():
+        w = client.get("/api/workshops/demo").json()
+        assert client.get("/api/home").json()["hero"] == w
+        return w["status"], w["seatsLeft"]
+
+    assert seats() == ("upcoming", None)  # unpaid takes no seat
     pay(client, 1)
-    assert client.get("/api/workshops/demo").json()["status"] == "upcoming"  # unpaid takes no seat
+    assert seats() == ("upcoming", 1)
     pay(client, 2)
-    assert client.get("/api/workshops/demo").json()["status"] == "full"
+    assert seats() == ("full", None)
     assert register(client, 3).json()["detail"]["code"] == "full"
 
     # No payment details when full

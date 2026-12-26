@@ -25,6 +25,7 @@ export const workshop: Workshop = {
     { label: 'Professional', amount: 499 },
   ],
   seatsTotal: 20,
+  seatsLeft: null,
   instructor: { name: 'Teacher', bio: 'Bio', photoUrl: null },
   faqs: [{ question: 'Q?', answer: 'A.' }],
 };

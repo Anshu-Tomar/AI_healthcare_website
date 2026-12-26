@@ -72,7 +72,30 @@ test('full workshop: the button is "Join the waiting list"', async ({ page, admi
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Join the waiting list' })).toBeVisible();
   await expect(page.getByText('Full', { exact: true })).toBeVisible();
-  await expect(page.getByText('Register now')).toHaveCount(0);
+  await expect(page.getByText(/Register now|Hurry up/)).toHaveCount(0);
+});
+
+test('the badge: all seats, then the real number of free seats, then nothing', async ({
+  page,
+  admin,
+}) => {
+  const w = await admin.add({ seatsTotal: 2 });
+  const badge = page.getByRole('link', { name: 'Hurry up!' });
+  await page.goto('/');
+  await expect(badge).toContainText('Only 2 seats');
+  await expect(page.getByText('Only for the first 2 people.')).toBeVisible();
+
+  await admin.registerAndPay(w.slug, { phone: '9876500001' });
+  await page.reload();
+  await expect(badge).toContainText('1 seat left');
+  await expect(page.getByText('Only 1 seat left.')).toBeVisible();
+  await badge.tap();
+  await expect(page.getByRole('heading', { name: 'Register' })).toBeInViewport();
+
+  await admin.registerAndPay(w.slug, { phone: '9876500002' });
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Join the waiting list' })).toBeVisible();
+  await expect(page.getByText(/Hurry up|seat left|Only for/)).toHaveCount(0);
 });
 
 test('empty lists: their sections are hidden', async ({ page, admin }) => {
@@ -100,7 +123,7 @@ test('an edit in admin changes the website at once', async ({ page, admin }) => 
   await expect(page.getByText('10:00 AM to 12:00 PM IST')).toBeVisible();
   const facts = page.getByRole('region', { name: 'Workshop details' });
   await expect(facts.getByText('Everyone ₹1,250')).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Everyone ₹1,250' })).toBeChecked();
+  await expect(page.getByText('Your fee ₹1,250')).toBeVisible();
   await expect(page.getByText('A new plan')).toBeVisible();
   await expect(page.getByText(/AI in simple words|₹299/)).toHaveCount(0);
 });

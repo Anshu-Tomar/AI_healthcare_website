@@ -22,9 +22,15 @@ def fail(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status, {"code": code, "message": message})
 
 
-def shown(cls, w: Workshop, state: str):
-    data = {name: getattr(w, name) for name in cls.model_fields if name != "status"}
-    return cls(status=state, **data)
+def shown(cls, w: Workshop, state: str, **calculated):
+    calculated["status"] = state
+    data = {name: getattr(w, name) for name in cls.model_fields if name not in calculated}
+    return cls(**data, **calculated)
+
+
+def details(db: Session, w: Workshop, state: str) -> s.WorkshopPublic:
+    left = services.seats_left(w, services.seats_taken(db, w.id).get(w.id, 0))
+    return shown(s.WorkshopPublic, w, state, seats_left=left if state == "upcoming" else None)
 
 
 def public_workshop(db: Session, slug: str) -> tuple[Workshop, str]:
@@ -70,7 +76,7 @@ def home(db: Session = Depends(get_db)):
     active = [x for x in states if x[1] in ("upcoming", "full")]
     past = [x for x in reversed(states) if x[1] == "completed"]
     return s.HomeOut(
-        hero=shown(s.WorkshopPublic, *active[0]) if active else None,
+        hero=details(db, *active[0]) if active else None,
         upcoming=[shown(s.WorkshopCard, *x) for x in active[1:]],
         past=[shown(s.WorkshopCard, *x) for x in past],
     )
@@ -78,7 +84,7 @@ def home(db: Session = Depends(get_db)):
 
 @router.get("/workshops/{slug}", response_model=s.WorkshopPublic)
 def workshop(slug: str, db: Session = Depends(get_db)):
-    return shown(s.WorkshopPublic, *public_workshop(db, slug))
+    return details(db, *public_workshop(db, slug))
 
 
 @router.post("/workshops/{slug}/registrations", response_model=s.RegistrationOut,

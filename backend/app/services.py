@@ -39,6 +39,13 @@ def state_of(db: Session, w: Workshop) -> str | None:
     return public_state(w, seats_taken(db, w.id).get(w.id, 0))
 
 
+def seats_left(w: Workshop, seats_taken: int) -> int | None:
+    """The number for "7 seats left". None while more than half of the seats are free,
+    so a new workshop does not look empty."""
+    left = w.seats_total - seats_taken
+    return left if 0 < left <= max(1, w.seats_total / 2) else None
+
+
 def upi_link(upi_id: str, upi_name: str, amount: int, code: str) -> str:
     def e(value) -> str:
         return quote(str(value), safe="")

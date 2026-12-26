@@ -10,6 +10,12 @@ const states: Record<string, (admin: Admin) => Promise<string>> = {
     for (const date of ['2099-01-17', '2099-05-01', '2020-01-01']) await admin.add({ date });
     return '/';
   },
+  'one seat left, one fee': async (admin) => {
+    const fees = [{ label: 'For everyone', amount: 795 }];
+    const w = await admin.add({ seatsTotal: 2, fees });
+    await admin.registerAndPay(w.slug, { feeLabel: 'For everyone' });
+    return '/';
+  },
   full: async (admin) => {
     await admin.add({ status: 'full' });
     return '/';
@@ -36,13 +42,7 @@ const states: Record<string, (admin: Admin) => Promise<string>> = {
     const w = await admin.add({ title: longWord, fees });
     return admin.register(w.slug, { feeLabel: longWord });
   },
-  'transaction number sent': async (admin) => {
-    const path = await admin.register((await admin.add()).slug);
-    await admin.api.post(`/api${path.replace('payment', 'payments')}/utr`, {
-      data: { utr: '555566667777' },
-    });
-    return path;
-  },
+  'transaction number sent': async (admin) => admin.registerAndPay((await admin.add()).slug),
   'payment of a full workshop': async (admin) => {
     const w = await admin.add();
     const path = await admin.register(w.slug);
@@ -54,12 +54,14 @@ const states: Record<string, (admin: Admin) => Promise<string>> = {
   'page not found': async () => '/nothing',
 };
 
-/** Waits until fonts are ready and the dots in the tube have stopped moving. */
+const widths = [320, 360, 375, 414, 600, 767, 768, 1024, 1280, 1920];
+
+/** Waits until fonts are ready, and ends all movement (the dots in the tube, the badge). */
 async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByText('Loading...')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
 }
 
 /** Easy to read, easy to tap, and no side scroll on any screen. */
@@ -95,7 +97,7 @@ async function check(page: Page) {
   expect(small, 'tap targets smaller than 44px').toEqual([]);
   expect(overlap, 'tap targets on top of each other').toEqual([]);
 
-  for (const width of [320, 360, 375, 414, 600, 767, 768, 1024, 1280, 1920]) {
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 640 });
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scroll, `side scroll at ${width}px`).toBeLessThanOrEqual(width);
@@ -134,7 +136,7 @@ test('the form with errors, and with a chosen fee', async ({ page, admin }) => {
 });
 
 test('on a common phone the whole form is on one screen', async ({ page, admin }) => {
-  await admin.add();
+  await admin.add({ fees: [{ label: 'For everyone', amount: 795 }] });
   await page.setViewportSize({ width: 360, height: 720 });
   await open(page, '/');
   await page.getByRole('link', { name: 'Register now' }).tap();
@@ -176,7 +178,28 @@ test('the first phone screen shows what, when, how much and how', async ({ page,
   await open(page, '/');
   for (const text of ['How AI Predicts Disease Risk', 'Sat, 17 Jan 2099', 'from ₹299'])
     await expect(page.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('link', { name: 'Register now' })).toBeInViewport({ ratio: 1 });
+  for (const name of ['Register now', 'Only 20 seats Hurry up!'])
+    await expect(page.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+});
+
+test('the badge never covers the logo, the title or the button', async ({ page, admin }) => {
+  await admin.add({ seatsTotal: 100 });
+  await open(page, '/');
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 640 });
+    const badge = (await page.locator('app-seats-badge a').boundingBox())!;
+    expect(badge.y, `top at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(badge.x + badge.width, `right side at ${width}px`).toBeLessThanOrEqual(width);
+    for (const selector of ['header a', 'h1', 'a.wide-only']) {
+      const other = await page.locator(selector).boundingBox();
+      if (!other) continue; // on phones, the button is in the bar
+      const apart =
+        badge.x >= other.x + other.width ||
+        badge.y >= other.y + other.height ||
+        badge.y + badge.height <= other.y;
+      expect(apart, `${selector} at ${width}px`).toBe(true);
+    }
+  }
 });
 
 test('design rules: dark page, fonts, no gradients, one highlight', async ({ page, admin }) => {

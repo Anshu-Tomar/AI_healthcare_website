@@ -4,12 +4,13 @@
 
     @switch (p.screen) {
       @case ('pay') {
-        <p class="lead">Now pay {{ amount(p.amount) }} to get your seat.</p>
+        <p class="lead">
+          Now pay {{ amount(p.amount) }} to get your seat. If we cannot confirm it, you get a full
+          refund.
+        </p>
       }
       @case ('submitted') {
-        <p class="lead">
-          We will check your payment and confirm your seat on WhatsApp within 24 hours.
-        </p>
+        <ng-container [ngTemplateOutlet]="promise" />
       }
       @case ('paid') {
         <p class="lead">We checked your payment. See you in the class!</p>
@@ -106,9 +107,7 @@
           <section aria-labelledby="utr-title">
             <h2 id="utr-title">2. Send the transaction number</h2>
             <app-utr-form [token]="token()" (sent)="payment.set($event)" />
-            <p class="after">
-              We will check your payment and confirm your seat on WhatsApp within 24 hours.
-            </p>
+            <ng-container [ngTemplateOutlet]="promise" />
           </section>
         </div>
       } @else if (p.screen !== 'paid' && p.screen !== 'not_ready') {
@@ -129,6 +128,16 @@
       </p>
     }
   </section>
+
+  <ng-template #promise>
+    <div class="promise">
+      <p>We will check your payment and confirm your seat on WhatsApp within 24 hours.</p>
+      <p>
+        If we cannot confirm your seat, we will refund your payment and send a screenshot of the
+        refund to your WhatsApp number.
+      </p>
+    </div>
+  </ng-template>
 } @else if (result().problem; as problem) {
   <app-problem [kind]="problem" />
 } @else {
