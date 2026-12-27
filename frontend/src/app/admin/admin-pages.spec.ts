@@ -115,9 +115,6 @@ describe('BackupCard', () => {
     TestBed.resetTestingModule();
     const off = await show({ on: false, lastAt: null, problem: '' });
     expect(off.errors).toEqual(['There is no daily copy of your data.']);
-    TestBed.resetTestingModule();
-    const early = await show({ on: true, lastAt: null, problem: '' });
-    expect([early.errors, early.text.includes('There is no copy yet')]).toEqual([[], true]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { AngularNodeAppEngine, createNodeRequestHandler, isMainModule } from '@angular/ssr/node';
 import compression from 'compression';
-import express from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { join } from 'node:path';
 import { robotsTxt, sitemapXml } from './server/search';
@@ -89,6 +89,11 @@ app.use(async (req, res, next) => {
   res.status(page.status).setHeaders(page.headers);
   res.setHeader('Content-Security-Policy', policy);
   res.send(html);
+});
+
+// Some people leave before their page is ready. That is normal: it does not go into the log.
+app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (!res.destroyed) next(error);
 });
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {

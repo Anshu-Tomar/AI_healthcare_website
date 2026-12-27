@@ -10,7 +10,7 @@ import json
 import re
 import threading
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
@@ -117,11 +117,13 @@ def storage(method: str, name: str = "", body: bytes = b"", **query: str) -> byt
     request = Request(urlunsplit((address.scheme, host, path, question, "")), body or None, method=method,
                       headers=sign(method, host, path, question, body, now()))
     try:
-        with urlopen(request, timeout=60) as answer:
+        with urlopen(request, timeout=15) as answer:
             return answer.read()
     except HTTPError as e:
         code = re.search(r"<Code>(\w+)</Code>", e.read().decode(errors="replace"))
         raise OSError(f"The storage answers {e.code} {code[1] if code else e.reason}") from None
+    except URLError as e:
+        raise OSError(f"The storage does not answer: {e.reason}") from None
 
 
 def sign(method: str, host: str, path: str, question: str, body: bytes, at: dt.datetime) -> dict[str, str]:

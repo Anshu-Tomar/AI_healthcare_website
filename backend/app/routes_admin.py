@@ -63,6 +63,8 @@ def save_settings(data: s.SettingsIn, db: Database):
 
 @router.get("/backup", response_model=s.BackupOut)
 def read_backup():
+    if backup.is_on() and not backup.last:  # right after a start, nothing is known yet
+        backup.save_if_old()
     return s.BackupOut(on=backup.is_on(), last_at=backup.last, problem=backup.problem)
 
 

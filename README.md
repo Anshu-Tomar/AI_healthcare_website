@@ -66,7 +66,7 @@ You do not need a server or a domain name: Railway gives you a free address like
 
 1. Open [railway.com](https://railway.com) and log in with GitHub. A new account gets a trial: $5 for 30 days, without a card.
 2. In the workspace settings, choose **Singapore** as the preferred region. It is the nearest one to India.
-3. **New Project** → **Deploy from GitHub repo** → choose this repository → **Add Variables** (not "Deploy Now").
+3. **New Project** → **Deploy from GitHub repo** → choose this repository → **Add Variables** (not "Deploy Now"). The first time, GitHub asks what Railway may see. This one repository is enough.
 4. Go back to the project page. **Create** → **Database** → **PostgreSQL**. Its name must be `Postgres`.
 5. **Create** → **Bucket**. Choose Singapore, and change the name to `Backup`.
 6. Open the website part → **Variables** → **Raw Editor**, and paste this. Fill in your login. The password needs 12 or more characters: use letters, numbers and `-`.
@@ -87,11 +87,11 @@ AWS_DEFAULT_REGION=${{Backup.REGION}}
 8. **Settings** → **Deploy** → **Healthcheck Path**: `/api/health`. A new version then goes online only when it works.
 9. Click **Deploy** at the top of the project page. After some minutes, open your address. Then see [After the first start](#after-the-first-start).
 
-**After the trial** (30 days, or when the $5 are used) Railway stops the website. Choose a plan on Railway's page "Plans", and deploy again. Do it in the first 30 days, because Railway deletes the data later.
+**After the trial** (30 days, or when the $5 are used) Railway stops the website. Choose a plan on Railway's page "Plans", and deploy again. Do not wait: 30 days later, Railway deletes the data.
 
 | Plan | What you get |
 |---|---|
-| Free | You must turn on "Serverless" for the website and the database (**Settings** → **Deploy**). When nobody visits for some minutes, they sleep. The next visitor waits some seconds. No own domain name. |
+| Free | First turn on "Serverless" for the website **and** the database (**Settings** → **Deploy**), or Railway does not start them. When nobody visits for some minutes, they sleep. The next visitor waits some seconds. No own domain name. |
 | Hobby, $5 a month | The website is always awake. You can use your own domain name. |
 
 **Your own domain name** (Hobby plan): add it in **Settings** → **Networking**, add the variable `SITE_URL=https://www.example.com`, and deploy again.
@@ -113,12 +113,12 @@ This adds [Caddy](https://caddyserver.com), which gets the HTTPS certificate by 
 
 ### C. Another hosting service
 
-It must build a `Dockerfile` and have PostgreSQL 16 or newer. 512 MB of memory is enough for the website, and one copy of it must run, not more. Set `DATABASE_URL`, `SITE_URL`, `REAL_IP_HEADER`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and for the backup the five `AWS_` settings. `.env.example` explains them. The address for the health check is `/api/health`.
+It must build a `Dockerfile` and have PostgreSQL 16 or newer. The build needs 900 MB of memory, and the website 512 MB. Only one copy of the website may run. Set `DATABASE_URL`, `SITE_URL`, `REAL_IP_HEADER`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and for the backup the five `AWS_` settings. `.env.example` explains them. The address for the health check is `/api/health`.
 
 ### After the first start
 
 1. Open `/admin`, log in, and fill in "Settings": UPI ID, UPI name and contact email.
-2. On the same page, look at "Backup". One or two minutes after the start, it shows the time of the first copy. (With your own server, the copies are in the folder `backups/`, and this page does not know about them.)
+2. On the same page, look at "Backup". It shows the time of the first copy, or what is wrong. (With your own server, the copies are in the folder `backups/`, and this page does not know about them.)
 3. Look at the log of the website: "Admin login from 49.36.1.2: ok". This must be the internet address of your own phone or computer. If not, `REAL_IP_HEADER` is wrong. Then the server counts all visitors as one person, and stops everybody after 20 forms in 10 minutes.
 4. Register once yourself, scan the QR code, and then delete the test person on the page "People".
 5. Send the link of your website to yourself on WhatsApp, and look at the preview. Apps keep a preview for some time, so a change can show later.
@@ -131,7 +131,7 @@ It must build a `Dockerfile` and have PostgreSQL 16 or newer. 512 MB of memory i
 
 ### Backup
 
-**Railway:** the website saves a copy of the whole database in the bucket every day, and keeps the newest 30. To go back to a copy, install [Railway's program](https://docs.railway.com/cli) on your computer, log in, choose the project, and start "restore":
+**Railway:** the website saves a copy of the whole database in the bucket every day, and keeps the newest 30. To go back to a copy, you need a computer with [Node](https://nodejs.org) and an SSH key (`ssh-keygen` creates one). Install [Railway's program](https://docs.railway.com/cli), and log in:
 
 ```bash
 npm install -g @railway/cli
@@ -141,12 +141,10 @@ npm install -g @railway/cli
 railway login
 ```
 
-```bash
-railway link
-```
+On the project page, click the website part with the right mouse button → **Copy SSH Command**. Paste this command into your terminal. Now you are on the server. Type:
 
 ```bash
-railway ssh -- python -m app.cli restore
+python -m app.cli restore
 ```
 
 It shows a list of all copies, and you type the number of one. **The copy replaces everything in the database.** The data of now is saved as a new copy first, so you can also go back to it. People who asked you to delete their data after that day are there again: delete them once more.

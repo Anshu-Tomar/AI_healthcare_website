@@ -4,7 +4,8 @@ WORKDIR /srv
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ .
-RUN npm run build
+# These two settings save memory: the build needs 900 MB, and without them 1100 MB.
+RUN NG_BUILD_MAX_WORKERS=1 NODE_OPTIONS=--max-semi-space-size=2 npm run build
 
 FROM python:3.13-slim
 WORKDIR /srv

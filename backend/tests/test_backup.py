@@ -153,12 +153,11 @@ def test_one_copy_a_day_and_the_newest_30_stay(db, storage, at):
     assert backup.saved() == copies
 
 
-def test_a_problem_with_the_storage_does_not_stop_the_website(admin, storage, at):
+def test_a_problem_with_the_storage_does_not_stop_the_website(admin, storage, at, monkeypatch):
     def seen():
         return admin.get("/api/admin/backup").json()
 
-    assert seen() == {"on": True, "lastAt": None, "problem": ""}
-    backup.save_if_old()
+    # The admin does not have to wait for the first copy.
     assert seen() == {"on": True, "lastAt": "2027-01-01T03:05:00Z", "problem": ""}
 
     at["now"] += DAY
@@ -166,8 +165,14 @@ def test_a_problem_with_the_storage_does_not_stop_the_website(admin, storage, at
     backup.save_if_old()
     assert seen()["problem"] == "The storage answers 404 NoSuchKey"
     assert seen()["lastAt"] == "2027-01-01T03:05:00Z"
+    backup.last = None  # a new start
+    assert seen() == {"on": True, "lastAt": None, "problem": "The storage answers 404 NoSuchKey"}
 
     settings.aws_s3_bucket_name = good
+    with monkeypatch.context() as m:
+        m.setattr(settings, "aws_endpoint_url", "http://127.0.0.1:1")
+        assert seen()["problem"].startswith("The storage does not answer: ")
+
     backup.save_if_old()
     assert seen() == {"on": True, "lastAt": "2027-01-02T03:05:00Z", "problem": ""}
 

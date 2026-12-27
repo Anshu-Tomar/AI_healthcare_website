@@ -106,7 +106,9 @@ def main() -> None:
     if command == "start":
         backup.every_day()
         # No access log: the addresses of payment screens are secret.
-        uvicorn.run("app.main:app", access_log=False)
+        # keep_alive: the website uses each connection again and again. If the API closes a quiet one
+        # after 5 seconds (the default), a busy website notices it too late, and people see an error.
+        uvicorn.run("app.main:app", access_log=False, timeout_keep_alive=60)
 
 
 if __name__ == "__main__":
