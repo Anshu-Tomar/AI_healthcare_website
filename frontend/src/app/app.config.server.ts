@@ -1,7 +1,7 @@
 import { HttpBackend } from '@angular/common/http';
 import { ApplicationConfig, REQUEST, inject, mergeApplicationConfig } from '@angular/core';
 import { provideServerRendering, withRoutes } from '@angular/ssr';
-import { siteUrl } from '../server/settings';
+import { siteOrigin } from '../server/settings';
 import { ServerApiBackend } from './api/server-api';
 import { appConfig } from './app.config';
 import { serverRoutes } from './app.routes.server';
@@ -13,7 +13,7 @@ const serverConfig: ApplicationConfig = {
     { provide: HttpBackend, useClass: ServerApiBackend },
     {
       provide: SITE_ORIGIN,
-      useFactory: () => (siteUrl ?? new URL(inject(REQUEST)?.url ?? 'http://localhost')).origin,
+      useFactory: () => siteOrigin(new URL(inject(REQUEST)?.url ?? 'http://localhost').host),
     },
   ],
 };

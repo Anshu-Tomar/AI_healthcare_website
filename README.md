@@ -83,18 +83,20 @@ AWS_SECRET_ACCESS_KEY=${{Backup.SECRET_ACCESS_KEY}}
 AWS_DEFAULT_REGION=${{Backup.REGION}}
 ```
 
-7. **Settings** → **Networking** → **Generate Domain**. If it asks for a port, type `4000`.
+7. **Settings** → **Networking** → **Generate Domain**. If it asks for a port, type `4000`. You can also do this after step 9.
 8. **Settings** → **Deploy** → **Healthcheck Path**: `/api/health`. A new version then goes online only when it works.
 9. Click **Deploy** at the top of the project page. After some minutes, open your address. Then see [After the first start](#after-the-first-start).
 
-**After the trial** (30 days, or when the $5 are used) Railway stops the website. Choose a plan on Railway's page "Plans", and deploy again. Do not wait: 30 days later, Railway deletes the data.
+**After the trial** (30 days, or when the $5 are used) Railway stops the website. Choose a plan on Railway's page "Plans". Do not wait: 30 days later, Railway deletes the data.
 
 | Plan | What you get |
 |---|---|
-| Free | First turn on "Serverless" for the website **and** the database (**Settings** → **Deploy**), or Railway does not start them. When nobody visits for some minutes, they sleep. The next visitor waits some seconds. No own domain name. |
+| Free | Turn on "Serverless" for the website **and** the database (**Settings** → **Deploy**), or Railway does not start them. Then click **Deploy** at the top. When nobody visits for some minutes, they sleep. The next visitor waits some seconds. No own domain name. |
 | Hobby, $5 a month | The website is always awake. You can use your own domain name. |
 
-**Your own domain name** (Hobby plan): add it in **Settings** → **Networking**, add the variable `SITE_URL=https://www.example.com`, and deploy again.
+If a part does not start by itself, open it → **Deployments** → **⋮** → **Redeploy**. Start the database first.
+
+**Your own domain name** (Hobby plan): add it in **Settings** → **Networking**. Then add the variable `SITE_URL=https://www.example.com`, and click **Deploy** at the top.
 
 ### B. Your own server with Docker
 

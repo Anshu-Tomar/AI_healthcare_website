@@ -5,15 +5,18 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { join } from 'node:path';
 import { robotsTxt, sitemapXml } from './server/search';
 import { protectPage, safeHeaders } from './server/security';
-import { apiUrl, realIpHeader, siteUrl } from './server/settings';
+import { apiUrl, isOurs, onRailway, realIpHeader, siteOrigin, siteUrl } from './server/settings';
 import { apiAnswers, visitorAddress } from './server/visits';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 const port = process.env['PORT'] || 4000;
-const site = siteUrl?.origin ?? `http://localhost:${port}`;
+const hostOf = (req: Request) => req.headers.host?.toLowerCase() ?? '';
+const siteOf = (req: Request) => siteOrigin(hostOf(req));
 
 const app = express();
-const angularApp = new AngularNodeAppEngine({ allowedHosts: siteUrl ? [siteUrl.host] : [] });
+const angularApp = new AngularNodeAppEngine({
+  allowedHosts: [siteUrl?.host ?? '*.up.railway.app'],
+});
 
 app.disable('x-powered-by');
 
@@ -28,25 +31,24 @@ if (process.env['WAIT_FOR_API']) {
 // search engines and link previews know only one address. The hosting service itself must get an
 // answer from /api/health: does everything work?
 app.use((req, res, next) => {
-  const host = req.headers.host?.toLowerCase() ?? '';
-  const known =
-    host === siteUrl?.host ||
-    /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ||
-    req.path === '/api/health';
-  if (!siteUrl && !known) {
-    const help = 'This website does not know its public address yet. Set SITE_URL.';
-    return void res.status(400).type('text').send(`${help} On Railway: deploy it again.`);
+  if (isOurs(hostOf(req)) || req.path === '/api/health') return next();
+  if (!siteUrl) {
+    const help =
+      'This website does not know its address yet. Add this setting, and start it again:';
+    return void res
+      .status(400)
+      .type('text')
+      .send(`${help}\n\nSITE_URL=${siteOf(req)}`);
   }
-  if (known || !['GET', 'HEAD'].includes(req.method)) return next();
+  if (!['GET', 'HEAD'].includes(req.method)) return next();
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.redirect(301, site + req.originalUrl);
+  res.redirect(301, siteUrl.origin + req.originalUrl);
 });
 
 app.use(compression());
 
-const headers = safeHeaders(site.startsWith('https:'));
-app.use((_req, res, next) => {
-  res.set(headers);
+app.use((req, res, next) => {
+  res.set(safeHeaders(siteOf(req).startsWith('https:')));
   next();
 });
 
@@ -59,12 +61,12 @@ app.use('/api', (req, _res, next) => {
 });
 app.use(createProxyMiddleware({ target: apiUrl, pathFilter: '/api', changeOrigin: true }));
 
-app.get('/robots.txt', (_req, res) => {
-  res.type('text').send(robotsTxt(site));
+app.get('/robots.txt', (req, res) => {
+  res.type('text').send(robotsTxt(siteOf(req)));
 });
-app.get('/sitemap.xml', async (_req, res) => {
+app.get('/sitemap.xml', async (req, res) => {
   const home = await fetch(`${apiUrl}/api/home`, { signal: AbortSignal.timeout(20_000) });
-  res.type('xml').send(sitemapXml(site, await home.json()));
+  res.type('xml').send(sitemapXml(siteOf(req), await home.json()));
 });
 
 app.use(
@@ -83,6 +85,8 @@ app.use(
 );
 
 app.use(async (req, res, next) => {
+  // Hosting services add these. The pages do not need them, and Angular warns about them in the log.
+  for (const name in req.headers) if (name.startsWith('x-forwarded-')) delete req.headers[name];
   const page = await angularApp.handle(req);
   if (!page) return next();
   const { html, policy } = protectPage(await page.text());
@@ -99,8 +103,10 @@ app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const server = app.listen(port, (error) => {
     if (error) throw error;
-    console.log(`Website: ${site}  API: ${apiUrl}`);
-    if (!siteUrl) console.log('SITE_URL is not set: the website opens only on this computer.');
+    const address = onRailway ? 'your free address on Railway' : `http://localhost:${port}`;
+    console.log(`Website: ${siteUrl?.origin ?? address}  API: ${apiUrl}`);
+    if (!siteUrl && !onRailway)
+      console.log('SITE_URL is not set: the website opens only on this computer.');
   });
   // Hosting services send this before they replace the server: finish the open requests first.
   process.on('SIGTERM', () => server.close(() => process.exit()));

@@ -17,7 +17,12 @@ export const admin = { email: 'admin@example.com', password: 'only for browser t
 const website = (sitePort: number, api: string, siteUrl = '') => ({
   command: 'node dist/frontend/server/server.mjs',
   url: `http://localhost:${sitePort}/robots.txt`,
-  env: { PORT: String(sitePort), API_URL: api, SITE_URL: siteUrl },
+  env: {
+    PORT: String(sitePort),
+    API_URL: api,
+    SITE_URL: siteUrl,
+    RAILWAY_ENVIRONMENT_ID: 'like on Railway',
+  },
 });
 
 export default defineConfig({

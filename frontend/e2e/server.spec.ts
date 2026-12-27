@@ -85,11 +85,13 @@ test('robots.txt and sitemap.xml list only the public pages', async ({
 test('every other address leads to the public address, and keeps the ad', async ({ request }) => {
   const open = (path: string, host: string) =>
     request.get(brokenSite + path, { headers: { host }, maxRedirects: 0 });
-  const moved = await open('/workshops/demo?utm_source=instagram', 'example.com');
-  expect(moved.status()).toBe(301);
-  expect(moved.headers()['location']).toBe(
-    'https://www.example.com/workshops/demo?utm_source=instagram',
-  );
+  for (const other of ['example.com', 'demo.up.railway.app']) {
+    const moved = await open('/workshops/demo?utm_source=instagram', other);
+    expect(moved.status()).toBe(301);
+    expect(moved.headers()['location']).toBe(
+      'https://www.example.com/workshops/demo?utm_source=instagram',
+    );
+  }
   const page = await open('/continue-payment', 'www.example.com');
   expect(page.status()).toBe(200);
   expect(page.headers()['strict-transport-security']).toBeTruthy();
@@ -97,10 +99,23 @@ test('every other address leads to the public address, and keeps the ad', async 
   expect((await open('/api/health', '10.0.0.1')).status()).toBe(504);
 });
 
+test('a free address of Railway works at once, also when it is new', async ({ request, admin }) => {
+  const w = await admin.add();
+  const open = (path: string) => request.get(path, { headers: { host: 'demo.up.railway.app' } });
+  const page = await open('/');
+  expect(page.headers()['strict-transport-security']).toBeTruthy();
+  const html = await page.text();
+  expect(html).toContain('<link rel="canonical" href="https://demo.up.railway.app/">');
+  expect(html).toContain(`"https://demo.up.railway.app/api/workshops/${w.slug}/link-picture.png`);
+  expect(await (await open('/sitemap.xml')).text()).toContain(
+    'https://demo.up.railway.app/privacy',
+  );
+});
+
 test('without a public address, the website says what to do', async ({ request }) => {
   const answer = await request.get('/', { headers: { host: 'www.example.com' } });
   expect(answer.status()).toBe(400);
-  expect(await answer.text()).toContain('Set SITE_URL.');
+  expect(await answer.text()).toContain('SITE_URL=https://www.example.com');
 });
 
 test('the browser does not run a script that is not ours', async ({ page, admin, errors }) => {
