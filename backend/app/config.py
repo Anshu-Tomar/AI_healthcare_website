@@ -1,4 +1,5 @@
 import re
+import sys
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -8,7 +9,7 @@ class Settings(BaseSettings):
     # ../.env is the project .env when running from backend/ on a laptop.
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
-    database_url: str
+    database_url: str = ""
     app_env: str = "production"
     # See "setup" in cli.py. The database keeps only a hash of the password.
     admin_email: str = ""
@@ -32,4 +33,12 @@ class Settings(BaseSettings):
         return self.app_env != "development"
 
 
-settings = Settings()
+def load() -> Settings:
+    settings = Settings()
+    if not settings.database_url.startswith("postgresql"):
+        sys.exit("DATABASE_URL is not the address of a PostgreSQL database. On Railway, the name of the "
+                 'database must be "Postgres".')
+    return settings
+
+
+settings = load()

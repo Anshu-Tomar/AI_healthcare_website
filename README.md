@@ -69,7 +69,7 @@ You do not need a server or a domain name: Railway gives you a free address like
 3. **New Project** → **Deploy from GitHub repo** → choose this repository → **Add Variables** (not "Deploy Now"). The first time, GitHub asks what Railway may see. This one repository is enough.
 4. Go back to the project page. **Create** → **Database** → **PostgreSQL**. Its name must be `Postgres`.
 5. **Create** → **Bucket**. Choose Singapore, and change the name to `Backup`.
-6. Open the website part → **Variables** → **Raw Editor**, and paste this. Fill in your login. The password needs 12 or more characters: use letters, numbers and `-`.
+6. Open the website part → **Variables** → **Raw Editor**, and paste this. Fill in your login. The password needs 12 or more characters: use letters, numbers and `-`. Railway finds the database and the bucket by their names. If a name was wrong, correct it, delete the variables, and paste them again.
 
 ```
 ADMIN_EMAIL=

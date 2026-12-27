@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import select
 
 from app.cli import setup
-from app.config import Settings, settings
+from app.config import Settings, load, settings
 from app.models import Workshop
 from app.security import password_ok
 
@@ -11,6 +11,13 @@ from app.security import password_ok
     "postgres://u:p@db.example.com/x", "postgresql://u:p@db.example.com/x", "postgresql+psycopg://u:p@db.example.com/x"])
 def test_database_address_of_any_hosting(given):
     assert Settings(database_url=given).database_url == "postgresql+psycopg://u:p@db.example.com/x"
+
+
+@pytest.mark.parametrize("given", ["", "${{Postgres.DATABASE_URL}}"])
+def test_wrong_database_address_says_what_to_do(given, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", given)
+    with pytest.raises(SystemExit, match='must be "Postgres"'):
+        load()
 
 
 def test_first_start_and_next_starts(db, monkeypatch, capsys):
