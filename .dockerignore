@@ -3,6 +3,7 @@
 !start.sh
 !backend
 !frontend
+**/.env
 **/__pycache__
 **/.pytest_cache
 backend/.venv
