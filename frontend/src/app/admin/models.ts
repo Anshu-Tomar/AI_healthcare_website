@@ -53,3 +53,11 @@ export interface Settings extends Site {
   upiId: string;
   upiName: string;
 }
+
+/** The daily copy of the database */
+export interface Backup {
+  on: boolean;
+  lastAt: string | null;
+  /** Why the last try did not work */
+  problem: string;
+}

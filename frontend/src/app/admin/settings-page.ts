@@ -5,6 +5,7 @@ import { qrPicture } from '../payment/qr';
 import { FormSender } from '../shared/form-sender';
 import { AdminField } from './admin-field';
 import { Ask } from './ask';
+import { BackupCard } from './backup-card';
 import { Loading, adminData } from './data';
 import { Settings } from './models';
 import { must } from './rules';
@@ -155,13 +156,14 @@ export class SettingsForm implements OnInit {
 /** /admin/settings */
 @Component({
   selector: 'app-settings-page',
-  imports: [Loading, SettingsForm],
+  imports: [BackupCard, Loading, SettingsForm],
   template: `
     <section class="wrap page">
       <h1>Settings</h1>
       <app-loading [data]="data" />
       @if (data.value(); as settings) {
         <app-settings-form [settings]="settings" />
+        <app-backup-card />
       }
     </section>
   `,

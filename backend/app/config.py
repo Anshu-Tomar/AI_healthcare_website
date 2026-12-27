@@ -10,10 +10,16 @@ class Settings(BaseSettings):
 
     database_url: str
     app_env: str = "production"
-    trusted_proxy_hops: int = 0
     # See "setup" in cli.py. The database keeps only a hash of the password.
     admin_email: str = ""
     admin_password: str = ""
+    # The storage for the daily copy, see backup.py. Without a bucket name there is no copy.
+    aws_endpoint_url: str = ""
+    aws_s3_bucket_name: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    aws_default_region: str = "auto"
+    aws_s3_url_style: str = "virtual"  # or "path", for some older storages
 
     @field_validator("database_url")
     @classmethod

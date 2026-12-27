@@ -9,15 +9,14 @@ if not any(word in url.rsplit("/", 1)[-1] for word in ("test", "e2e")):
 
 import uvicorn  # noqa: E402
 from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
 
 from app import ratelimit  # noqa: E402
-from app.db import SessionLocal  # noqa: E402
+from app.db import SessionLocal, tables  # noqa: E402
 from app.main import app  # noqa: E402
 from app.security import set_admin  # noqa: E402
 
-command.downgrade(Config("alembic.ini"), "base")
-command.upgrade(Config("alembic.ini"), "head")
+command.downgrade(tables, "base")
+command.upgrade(tables, "head")
 with SessionLocal() as db:
     set_admin(db, os.environ["E2E_ADMIN_EMAIL"], os.environ["E2E_ADMIN_PASSWORD"])
 # All tests come from one address. Each test starts like a new visitor.

@@ -1,12 +1,10 @@
-"""Simple in-memory rate limit. Correct for one API process (see Dockerfile)."""
+"""Simple in-memory rate limit. Correct for one API process (see start.sh)."""
 import math
 import threading
 import time
 from collections import deque
 
 from fastapi import HTTPException, Request
-
-from .config import settings
 
 # For each visitor: the times when their tries stop counting, oldest first.
 _tries: dict[tuple[str, str], deque[float]] = {}
@@ -16,12 +14,8 @@ MAX_KEYS = 50_000
 
 
 def client_ip(request: Request) -> str:
-    hops = settings.trusted_proxy_hops
-    if hops > 0:
-        chain = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
-        # Only the last `hops` values were written by our own proxies. The rest can be fake.
-        if len(chain) >= hops:
-            return chain[-hops]
+    """The website server sends us the visitor's address in the header X-Forwarded-For, and uvicorn
+    reads it. It accepts this header only from the same computer, so nobody else can write a fake one."""
     return request.client.host if request.client else "unknown"
 
 

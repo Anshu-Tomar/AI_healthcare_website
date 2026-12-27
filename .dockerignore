@@ -1,0 +1,15 @@
+# Only what the website needs. No secrets, no data of people.
+*
+!start.sh
+!backend
+!frontend
+**/__pycache__
+**/.pytest_cache
+backend/.venv
+backend/tests
+frontend/.angular
+frontend/dist
+frontend/e2e
+frontend/node_modules
+frontend/playwright-report
+frontend/test-results

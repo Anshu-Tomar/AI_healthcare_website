@@ -1,7 +1,6 @@
 """Integration tests use a real PostgreSQL database, because the rules depend on it.
 Every test empties the database, so it must have "test" in its name."""
 import os
-from pathlib import Path
 
 import pytest
 
@@ -10,15 +9,13 @@ if "test" not in url.rsplit("/", 1)[-1]:
     pytest.exit('Set TEST_DATABASE_URL to a PostgreSQL database with "test" in its name.', 1)
 os.environ["DATABASE_URL"] = url
 os.environ["APP_ENV"] = "development"
-os.environ["TRUSTED_PROXY_HOPS"] = "0"
 
 from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app import ratelimit  # noqa: E402
-from app.db import Base, SessionLocal, engine  # noqa: E402
+from app.db import Base, SessionLocal, engine, tables  # noqa: E402
 from app.main import app  # noqa: E402
 from app.security import set_admin  # noqa: E402
 
@@ -27,12 +24,10 @@ ADMIN = {"email": "admin@example.com", "password": "correct horse battery"}
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated():
-    config = Config(Path(__file__).parent.parent / "alembic.ini")
-    config.set_main_option("script_location", str(Path(__file__).parent.parent / "migrations"))
-    command.upgrade(config, "head")
-    command.downgrade(config, "base")  # proves that the downgrade works too
-    command.upgrade(config, "head")
-    command.check(config)  # fails if models and migrations are different
+    command.upgrade(tables, "head")
+    command.downgrade(tables, "base")  # proves that the downgrade works too
+    command.upgrade(tables, "head")
+    command.check(tables)  # fails if models and migrations are different
 
 
 @pytest.fixture(autouse=True)

@@ -26,7 +26,7 @@ The first start creates the tables, the first workshop and your login.
 
 Open <http://localhost:4000/admin>, log in, and go to "Settings": fill in your UPI ID, your UPI name and the contact email. They are saved in the database, not in the code. Until the UPI ID is set, people can register, but they cannot pay.
 
-Open <http://localhost:4000> for the website, and <http://localhost:8000/api/docs> to try the API (only when `APP_ENV=development`).
+Open <http://localhost:4000> for the website, and <http://localhost:4000/api/docs> to try the API (only when `APP_ENV=development`).
 
 ## Run without Docker
 
@@ -39,16 +39,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
 ```bash
-.venv/bin/alembic upgrade head
+.venv/bin/python -m app.cli start
 ```
 
-```bash
-.venv/bin/python -m app.cli setup
-```
-
-```bash
-.venv/bin/uvicorn app.main:app --reload
-```
+This creates the tables, the first workshop and your login, and starts the API. While you change the code, `.venv/bin/uvicorn app.main:app --reload` is better: it starts again after every change.
 
 **2. Website**, in `frontend/`:
 
@@ -64,25 +58,47 @@ Open <http://localhost:4200>, and <http://localhost:4200/admin> for the admin pa
 
 ## Put the website online
 
-You need a domain name, for example `example.com`, and one of these two:
+One `Dockerfile` builds everything: the website and the API run in one container, and they need a PostgreSQL database.
 
-### A. A hosting service, for example Railway
+### A. Railway
 
-Create three parts in one project, all in the same region:
+You do not need a server or a domain name: Railway gives you a free address like `something.up.railway.app`. The names on Railway's pages can change a little.
 
-| Part | Made from | Public | Settings |
-|---|---|---|---|
-| Database | PostgreSQL 16 or newer | no | |
-| API | Folder `backend/`, it has a `Dockerfile` | no | `DATABASE_URL`: the private address of the database<br>`ADMIN_EMAIL`, `ADMIN_PASSWORD`: your login<br>`TRUSTED_PROXY_HOPS`: `2` |
-| Website | Folder `frontend/`, it has a `Dockerfile` | yes | `SITE_URL`: the public address, `https://www.example.com`<br>`API_URL`: the private address of the API with its port |
+1. Open [railway.com](https://railway.com) and log in with GitHub. A new account gets a trial: $5 for 30 days, without a card.
+2. In the workspace settings, choose **Singapore** as the preferred region. It is the nearest one to India.
+3. **New Project** → **Deploy from GitHub repo** → choose this repository → **Add Variables** (not "Deploy Now").
+4. Go back to the project page. **Create** → **Database** → **PostgreSQL**. Its name must be `Postgres`.
+5. **Create** → **Bucket**. Choose Singapore, and change the name to `Backup`.
+6. Open the website part → **Variables** → **Raw Editor**, and paste this. Fill in your login. The password needs 12 or more characters: use letters, numbers and `-`.
 
-- Address for the health check: `/api/health` for the API and `/healthz` for the website.
-- Run only one copy of the API. 512 MB of memory is enough for each part.
-- Without your own domain, use the address that the hosting service gives you as `SITE_URL`.
+```
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+PORT=4000
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+AWS_ENDPOINT_URL=${{Backup.ENDPOINT}}
+AWS_S3_BUCKET_NAME=${{Backup.BUCKET}}
+AWS_ACCESS_KEY_ID=${{Backup.ACCESS_KEY_ID}}
+AWS_SECRET_ACCESS_KEY=${{Backup.SECRET_ACCESS_KEY}}
+AWS_DEFAULT_REGION=${{Backup.REGION}}
+```
+
+7. **Settings** → **Networking** → **Generate Domain**. If it asks for a port, type `4000`.
+8. **Settings** → **Deploy** → **Healthcheck Path**: `/api/health`. A new version then goes online only when it works.
+9. Click **Deploy** at the top of the project page. After some minutes, open your address. Then see [After the first start](#after-the-first-start).
+
+**After the trial** (30 days, or when the $5 are used) Railway stops the website. Choose a plan on Railway's page "Plans", and deploy again. Do it in the first 30 days, because Railway deletes the data later.
+
+| Plan | What you get |
+|---|---|
+| Free | You must turn on "Serverless" for the website and the database (**Settings** → **Deploy**). When nobody visits for some minutes, they sleep. The next visitor waits some seconds. No own domain name. |
+| Hobby, $5 a month | The website is always awake. You can use your own domain name. |
+
+**Your own domain name** (Hobby plan): add it in **Settings** → **Networking**, add the variable `SITE_URL=https://www.example.com`, and deploy again.
 
 ### B. Your own server with Docker
 
-It needs 2 GB of memory or more, the open ports 80 and 443, and [Docker](https://docs.docker.com/engine/install/).
+You need a domain name, for example `example.com`, and a server with 2 GB of memory or more, the open ports 80 and 443, and [Docker](https://docs.docker.com/engine/install/).
 
 1. At the company where you bought the domain, let `example.com` and `www.example.com` lead to the IP address of the server.
 2. On the server, copy this project (`git clone`), and create `.env` as in "Run with Docker".
@@ -95,29 +111,52 @@ docker compose up --build -d
 
 This adds [Caddy](https://caddyserver.com), which gets the HTTPS certificate by itself, and a backup every day.
 
+### C. Another hosting service
+
+It must build a `Dockerfile` and have PostgreSQL 16 or newer. 512 MB of memory is enough for the website, and one copy of it must run, not more. Set `DATABASE_URL`, `SITE_URL`, `REAL_IP_HEADER`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and for the backup the five `AWS_` settings. `.env.example` explains them. The address for the health check is `/api/health`.
+
 ### After the first start
 
 1. Open `/admin`, log in, and fill in "Settings": UPI ID, UPI name and contact email.
-2. Look at the log of the API: "Admin login from 49.36.1.2: ok". This must be the internet address of your own phone or computer. If not, change `TRUSTED_PROXY_HOPS` by one. Without this, the server counts all visitors as one person, and stops everybody after 20 forms in 10 minutes.
-3. Register once yourself, scan the QR code, and then delete the test person on the page "People".
-4. Send the link of your website to yourself on WhatsApp, and look at the preview. Apps keep a preview for some time, so a change can show later.
-5. Open [Google Search Console](https://search.google.com/search-console), add your domain, and add the sitemap: `https://www.example.com/sitemap.xml`.
-6. In `frontend/src/app/layout/privacy.ts`, add the hosting company to "Who can see it". With your own server, also write that backups are deleted after 30 days.
+2. On the same page, look at "Backup". One or two minutes after the start, it shows the time of the first copy. (With your own server, the copies are in the folder `backups/`, and this page does not know about them.)
+3. Look at the log of the website: "Admin login from 49.36.1.2: ok". This must be the internet address of your own phone or computer. If not, `REAL_IP_HEADER` is wrong. Then the server counts all visitors as one person, and stops everybody after 20 forms in 10 minutes.
+4. Register once yourself, scan the QR code, and then delete the test person on the page "People".
+5. Send the link of your website to yourself on WhatsApp, and look at the preview. Apps keep a preview for some time, so a change can show later.
+6. With your own domain name: open [Google Search Console](https://search.google.com/search-console), add your domain, and add the sitemap: `https://www.example.com/sitemap.xml`.
 
 ### Updates
 
-- **A:** the hosting service builds the website again when the code on GitHub changes.
-- **B:** `git pull`, and then `docker compose up --build -d`. The database stays.
+- **Railway:** builds the website again when the branch `main` on GitHub changes. Visitors see no break.
+- **Your own server:** `git pull`, and then `docker compose up --build -d`. The database stays.
 
 ### Backup
 
-- **A:** turn on the backups of the hosting service for the database, and check that your plan has them (Railway: not in the Hobby plan). Without backups, download the CSV file on the page "People" often.
-- **B:** the folder `backups/` gets one file every day and keeps it for 30 days. Copy it to another place, because a broken server can lose both. It has the names and numbers of people, so keep it private.
-
-To go back to a backup (B). **This replaces everything in the database:**
+**Railway:** the website saves a copy of the whole database in the bucket every day, and keeps the newest 30. To go back to a copy, install [Railway's program](https://docs.railway.com/cli) on your computer, log in, choose the project, and start "restore":
 
 ```bash
-docker compose stop api
+npm install -g @railway/cli
+```
+
+```bash
+railway login
+```
+
+```bash
+railway link
+```
+
+```bash
+railway ssh -- python -m app.cli restore
+```
+
+It shows a list of all copies, and you type the number of one. **The copy replaces everything in the database.** The data of now is saved as a new copy first, so you can also go back to it. People who asked you to delete their data after that day are there again: delete them once more.
+
+You can also move to another server this way: set the same five `AWS_` settings there, and start "restore".
+
+**Your own server:** the folder `backups/` gets one file every day and keeps it for 30 days. Copy it to another place, because a broken server can lose both. It has the names and numbers of people, so keep it private. To go back to a copy (**it replaces everything in the database**):
+
+```bash
+docker compose stop app
 ```
 
 ```bash
@@ -125,7 +164,7 @@ sudo cat backups/2027-01-17.dump | docker compose exec -T db pg_restore --clean 
 ```
 
 ```bash
-docker compose start api
+docker compose start app
 ```
 
 ## Tests
@@ -146,13 +185,12 @@ npx playwright install chromium
 
 ## Settings
 
-All settings are environment variables. `.env.example` explains them. The website server uses these:
+All settings are environment variables. `.env.example` explains them. The website server also knows these two:
 
 | Name | Default | Meaning |
 |---|---|---|
-| `API_URL` | `http://localhost:8000` | Where the website server finds the API |
-| `SITE_URL` | empty | The public address of the website, for example `https://www.example.com`. Without it, only `localhost` works. |
 | `PORT` | `4000` | Port of the website server |
+| `API_URL` | `http://localhost:8000` | Where the website server finds the API. In the container, both run together. |
 
 The browser never calls the API directly. The website server passes `/api` on to it, so both have the same address.
 
@@ -190,13 +228,13 @@ Open `/admin` and log in. A change shows on the website at the next page load.
 | Edit a workshop | Change everything that visitors read: date, fee, agenda, FAQs... "Preview" shows the page before you save. |
 | People | Check the transaction numbers and "Mark as paid". Open a WhatsApp chat with a ready text. Download the list (CSV). Delete the data of a person who asks for it. See which ad brought the most people. |
 | Notify me | People who want a message when the next workshop opens |
-| Settings | UPI ID, UPI name, contact email, refund rule. A QR code to test the UPI ID. |
+| Settings | UPI ID, UPI name, contact email, refund rule. A QR code to test the UPI ID. The time of the last backup. |
 
 **The next workshop:** tap "Duplicate", change the date, set the status to "Open", and save. A copy is a draft first, so only you can see it.
 
 **Ads:** the page "People" shows the link for your ad. Give each ad its own name at the end of the link (`utm_campaign=ad-1`, `utm_campaign=ad-2`). "Which ad worked?" then counts the people of each ad.
 
-**A new password:** change `ADMIN_PASSWORD` and start the API again. This ends all sessions. Without these settings, use `python -m app.cli create-admin`.
+**A new password:** change `ADMIN_PASSWORD` and start the website again. This ends all sessions. Without these settings, use `python -m app.cli create-admin`.
 
 ## Rules in the code
 
@@ -228,4 +266,8 @@ Open `/admin` and log in. A change shows on the website at the next page load.
 - **Admin code:** loaded only for `/admin`, so visitors do not download it. The website server never sees the data of people: only the browser builds these pages.
 - **WhatsApp:** the buttons open a chat with a ready text. Nothing is sent automatically. The texts are in `frontend/src/app/admin/chat.ts`.
 - **Web address of a workshop:** made from the name and the date, until the workshop is public. Then only the admin changes it, because the link can be in an ad.
-- **Rate limit:** counters are in memory, so run one API process. Set `TRUSTED_PROXY_HOPS` to the number of servers between the visitor and the API.
+- **Rate limit:** counters are in memory, so only one copy of the container may run. The website server writes the address of the visitor into `X-Forwarded-For`, and the API accepts it only from the same computer.
+- **One container:** `start.sh` starts the API and the website. When one of them stops, the container stops, and the hosting service starts it again.
+- **After a start:** visitors wait until the API and the database answer (some seconds), and do not see an error. See `frontend/src/server/visits.ts` and `backend/app/db.py`.
+- **Logins:** the server checks one password at a time, because each check needs 64 MB of memory.
+- **Backup:** `backend/app/backup.py`. The copy has everything except open logins. It does not depend on the version of PostgreSQL.

@@ -1,9 +1,9 @@
 # Only for your own server on the internet: adds HTTPS and a backup every day. See README.md.
 services:
-  api:
+  app:
     environment:
       APP_ENV: production
-      TRUSTED_PROXY_HOPS: 2 # Caddy and the website server
+      REAL_IP_HEADER: X-Forwarded-For # Caddy writes the address of the visitor there
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -11,7 +11,7 @@ services:
       DOMAINS: ${DOMAINS:?Set DOMAINS in .env}
     ports: ["80:80", "443:443"]
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
-    depends_on: [web]
+    depends_on: [app]
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -21,8 +21,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
     volumes: ["./backups:/backups"]
-    depends_on:
-      db: {condition: service_healthy}
+    depends_on: [db]
     # One file for each day. After 30 days it is deleted, so deleted people are gone there too.
     entrypoint:
       - sh

@@ -13,7 +13,7 @@ export interface Loaded<T> {
   problem: Problem | null;
 }
 
-const TIMEOUT = 8000;
+const TIMEOUT = 20_000; // a sleeping server needs some seconds to wake up
 
 /** Gets data before a page opens. A failure becomes a friendly page with the correct status code. */
 function load<T>(url: string): Observable<Loaded<T>> {

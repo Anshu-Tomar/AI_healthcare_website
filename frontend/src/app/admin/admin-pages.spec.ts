@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { open } from '../testing';
 import { Ask } from './ask';
-import { AdminWorkshop } from './models';
+import { BackupCard } from './backup-card';
+import { AdminWorkshop, Backup } from './models';
 import { NotifyList } from './notify-list';
 import { Seats } from './seats';
 import { SettingsForm } from './settings-page';
@@ -90,6 +91,33 @@ describe('Seats', () => {
     const count = (name: string) => page.querySelectorAll(`.tube .${name}`).length;
     expect({ paid: count('paid'), check: count('check'), free: count('free') }).toEqual(cells);
     expect(texts('p')[0]).toBe(`${paid + toCheck} of ${total} seats taken`);
+  });
+});
+
+describe('BackupCard', () => {
+  async function show(backup: Backup) {
+    const test = await open(BackupCard);
+    await test.answer('/api/admin/backup', backup);
+    return { errors: test.texts('.error'), text: test.texts('.card')[0] };
+  }
+
+  it('shows the time of the last copy', async () => {
+    const { errors, text } = await show({ on: true, lastAt: '2026-12-27T03:05:00Z', problem: '' });
+    expect(text).toMatch(/Last copy of all your data: 2\d Dec, \d+:\d5 [AP]M/);
+    expect(errors).toEqual([]);
+  });
+
+  it('is clear when something is wrong', async () => {
+    const problem = 'The storage answers 403 AccessDenied';
+    const broken = await show({ on: true, lastAt: '2026-12-27T03:05:00Z', problem });
+    expect(broken.errors).toEqual([`The last try did not work: ${problem}`]);
+    expect(broken.text).toContain('Last copy of all your data');
+    TestBed.resetTestingModule();
+    const off = await show({ on: false, lastAt: null, problem: '' });
+    expect(off.errors).toEqual(['There is no daily copy of your data.']);
+    TestBed.resetTestingModule();
+    const early = await show({ on: true, lastAt: null, problem: '' });
+    expect([early.errors, early.text.includes('There is no copy yet')]).toEqual([[], true]);
   });
 });
 

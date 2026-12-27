@@ -93,7 +93,14 @@ test('every other address leads to the public address, and keeps the ad', async 
   const page = await open('/continue-payment', 'www.example.com');
   expect(page.status()).toBe(200);
   expect(page.headers()['strict-transport-security']).toBeTruthy();
-  expect((await open('/healthz', '10.0.0.1')).status()).toBe(200); // the hosting checks this
+  // The hosting service asks this with any address: here the API is down, so the answer is not 200.
+  expect((await open('/api/health', '10.0.0.1')).status()).toBe(504);
+});
+
+test('without a public address, the website says what to do', async ({ request }) => {
+  const answer = await request.get('/', { headers: { host: 'www.example.com' } });
+  expect(answer.status()).toBe(400);
+  expect(await answer.text()).toContain('Set SITE_URL.');
 });
 
 test('the browser does not run a script that is not ours', async ({ page, admin, errors }) => {

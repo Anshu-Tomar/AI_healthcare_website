@@ -3,10 +3,8 @@ import datetime as dt
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
-from starlette.requests import Request
 
 from app import ratelimit
-from app.config import settings
 from app.models import Workshop
 from app.schemas import SettingsIn, UtrIn, clean_code, clean_phone
 from app.services import csv_safe, payment_screen, public_state, seats_left, upi_link
@@ -120,11 +118,3 @@ def test_rate_limit_forgets_addresses(monkeypatch):
     ratelimit.hit("form", "1.1.1.1", 3, 60)
     ratelimit.hit("form", "2.2.2.2", 3, 60)
     assert list(ratelimit._tries) == [("form", "2.2.2.2")]
-
-
-def test_fake_forwarded_ip_is_ignored(monkeypatch):
-    request = Request({"type": "http", "client": ("10.0.0.1", 1),
-                       "headers": [(b"x-forwarded-for", b"6.6.6.6, 1.2.3.4")]})
-    assert ratelimit.client_ip(request) == "10.0.0.1"
-    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
-    assert ratelimit.client_ip(request) == "1.2.3.4"

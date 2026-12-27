@@ -43,5 +43,5 @@ def test_restart_keeps_the_admin_logged_in(db, admin, monkeypatch):
 def test_short_admin_password_is_refused(db, monkeypatch):
     monkeypatch.setattr(settings, "admin_email", "admin@example.com")
     monkeypatch.setattr(settings, "admin_password", "short")
-    with pytest.raises(ValueError, match="12 characters"):
+    with pytest.raises(SystemExit, match="ADMIN_PASSWORD.*12 characters"):
         setup(db)

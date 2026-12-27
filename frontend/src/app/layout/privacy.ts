@@ -49,7 +49,8 @@ import { SiteStore } from '../api/load';
 
       <h2>Who can see it</h2>
       <p>
-        Only the organiser of the workshops, after a login. Other visitors cannot see your data.
+        Only the organiser of the workshops, after a login. Other visitors cannot see your data. It
+        is stored on the servers of our hosting company.
       </p>
 
       <h2>How to delete your data</h2>
@@ -64,6 +65,10 @@ import { SiteStore } from '../api/load';
       <p>
         Ask us to delete your data, and tell us the WhatsApp number that you typed in the form. You
         can also ask us to stop the WhatsApp updates, or to correct your data.
+      </p>
+      <p>
+        Every day we save a copy of our data, so nothing gets lost when a server breaks. Deleted
+        data is in these copies for about 30 more days. After that it is gone there too.
       </p>
     </article>
   `,

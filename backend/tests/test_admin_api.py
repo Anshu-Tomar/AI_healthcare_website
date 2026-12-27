@@ -1,11 +1,16 @@
+import asyncio
 import csv
 import io
+import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import httpx
+from argon2.exceptions import VerifyMismatchError
 from conftest import ADMIN, editable, person
 from fastapi.testclient import TestClient
 
+from app import security
 from app.main import app
 from app.models import Admin
 from app.security import set_admin
@@ -56,6 +61,36 @@ def test_new_password_ends_old_sessions(admin, db):
 def test_login_rate_limit(client):
     codes = [client.post("/api/admin/login", json=ADMIN).status_code for _ in range(11)]
     assert codes == [401] * 10 + [429]
+
+
+def test_many_logins_do_not_stop_the_website(admin, make, monkeypatch):
+    """Each password check needs 64 MB of memory, and the server has only 512 MB."""
+    make()
+    running, most = [], []
+
+    class SlowHasher:
+        def verify(self, *_):
+            running.append(1)
+            most.append(len(running))
+            time.sleep(0.05)
+            running.pop()
+            raise VerifyMismatchError
+
+    monkeypatch.setattr(security, "_hasher", SlowHasher())
+    finished = []
+
+    async def visits():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as c:
+            async def visit(name, request):
+                finished.append((name, (await request).status_code))
+            await asyncio.gather(
+                *(visit("login", c.post("/api/admin/login", json=ADMIN)) for _ in range(10)),
+                *(visit("page", c.get("/api/home")) for _ in range(8)))
+
+    asyncio.run(visits())
+    assert max(most) == 1
+    assert sorted(finished) == [("login", 401)] * 10 + [("page", 200)] * 8
+    assert ("login", 401) not in finished[:5]  # the visitors do not wait for the logins
 
 
 def test_duplicate_makes_a_draft(admin, client, make):

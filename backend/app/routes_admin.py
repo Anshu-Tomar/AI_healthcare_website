@@ -1,6 +1,5 @@
 import csv
 import io
-import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -9,23 +8,24 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import backup, services
 from . import schemas as s
-from . import services
 from .config import settings
-from .db import Database
+from .db import Database, log
 from .models import NotifyRequest, Registration, SiteSettings, WaitlistEntry, Workshop
 from .ratelimit import client_ip, limit
-from .security import COOKIE, SESSION_HOURS, end_session, password_ok, require_admin, start_session
+from .security import (COOKIE, SESSION_HOURS, end_session, one_login_at_a_time, password_ok,
+                       require_admin, start_session)
 
-log = logging.getLogger("uvicorn.error")  # the normal log of the server
 public = APIRouter(prefix="/api/admin")
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
 
 
-@public.post("/login", response_model=s.Message, dependencies=[Depends(limit("login", 10, 900))])
+@public.post("/login", response_model=s.Message, dependencies=[
+    Depends(limit("login", 10, 900)), Depends(one_login_at_a_time, scope="function")])
 def login(data: s.LoginIn, request: Request, response: Response, db: Database):
     ok = password_ok(db, data.email, data.password)
-    # Your own address here means that TRUSTED_PROXY_HOPS is correct.
+    # Your own internet address here means that REAL_IP_HEADER is correct.
     log.info("Admin login from %s: %s", client_ip(request), "ok" if ok else "wrong email or password")
     if not ok:
         raise HTTPException(401, "Wrong email or password.")
@@ -59,6 +59,11 @@ def save_settings(data: s.SettingsIn, db: Database):
     row = db.merge(SiteSettings(id=1, **data.model_dump()))
     db.commit()
     return row
+
+
+@router.get("/backup", response_model=s.BackupOut)
+def read_backup():
+    return s.BackupOut(on=backup.is_on(), last_at=backup.last, problem=backup.problem)
 
 
 # ---------- Workshops ----------

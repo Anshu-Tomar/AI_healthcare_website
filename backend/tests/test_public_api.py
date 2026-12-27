@@ -187,14 +187,14 @@ def test_continue_my_payment(client, make):
     assert fields == ["phone", "registrationCode"]
 
 
-def test_nobody_can_try_all_codes_with_one_phone_number(client, make, monkeypatch):
+def test_nobody_can_try_all_codes_with_one_phone_number(client, make):
     make()
     register(client, 1)
-    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
 
     def find(n, phone="9876500001"):
-        return client.post("/api/payments/find", json={"phone": phone, "registrationCode": f"{2000 + n}"},
-                           headers={"X-Forwarded-For": f"10.0.0.{n}"}).status_code  # always a new address
+        visitor = TestClient(app, client=(f"10.0.0.{n}", 1))  # always a new address
+        return visitor.post("/api/payments/find",
+                            json={"phone": phone, "registrationCode": f"{2000 + n}"}).status_code
 
     assert [find(n) for n in range(11)] == [404] * 10 + [429]
     assert find(12, "9876500002") == 404  # other people are not blocked

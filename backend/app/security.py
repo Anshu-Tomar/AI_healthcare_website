@@ -1,6 +1,8 @@
+import asyncio
 import datetime as dt
 import hashlib
 import secrets
+from collections.abc import AsyncIterator
 
 from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error, InvalidHashError
@@ -17,6 +19,14 @@ SESSION_HOURS = 12
 _hasher = PasswordHasher()
 # Checked when the email is wrong, so the reply time does not reveal the admin email.
 _dummy_hash = _hasher.hash(secrets.token_hex(16))
+_login = asyncio.Semaphore(1)
+
+
+async def one_login_at_a_time() -> AsyncIterator[None]:
+    """A password check needs 64 MB of memory. Many in the same moment would stop a small server.
+    The others wait here, before they take a database connection, so the visitors do not wait."""
+    async with _login:
+        yield
 
 
 def set_admin(db: Session, email: str, password: str) -> None:

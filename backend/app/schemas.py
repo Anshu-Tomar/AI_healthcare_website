@@ -257,6 +257,12 @@ class SettingsOut(Api):
     refund_policy: str
 
 
+class BackupOut(Api):
+    on: bool
+    last_at: dt.datetime | None
+    problem: str  # why the last try did not work
+
+
 class WorkshopAdmin(WorkshopFields):
     id: int
     is_hidden: bool

@@ -16,7 +16,7 @@ export const admin = { email: 'admin@example.com', password: 'only for browser t
 
 const website = (sitePort: number, api: string, siteUrl = '') => ({
   command: 'node dist/frontend/server/server.mjs',
-  url: `http://localhost:${sitePort}/healthz`,
+  url: `http://localhost:${sitePort}/robots.txt`,
   env: { PORT: String(sitePort), API_URL: api, SITE_URL: siteUrl },
 });
 
@@ -40,7 +40,6 @@ export default defineConfig({
         PORT: String(port + 1),
         DATABASE_URL: database,
         APP_ENV: 'development',
-        TRUSTED_PROXY_HOPS: '1',
         E2E_ADMIN_EMAIL: admin.email,
         E2E_ADMIN_PASSWORD: admin.password,
       },
